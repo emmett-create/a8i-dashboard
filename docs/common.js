@@ -2,6 +2,96 @@ function escHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 }
 
+// ── Campaigns (shared data layer for the per-campaign product reframe,
+// 2026-11-30 call) — plain localStorage for now, matching how the rest of
+// this prototype persists state (no backend yet). Prefixed A8I_/a8i to
+// avoid colliding with sourcing.html's own pre-existing CAMPAIGNS_KEY /
+// loadCampaigns() — those are a different, older thing (a flat per-creator
+// tag string), not yet migrated to this real Campaign object model.
+// Every area page keys off a campaign id in the URL (?campaign=<id>) once
+// it's made campaign-aware; until then, campaign-scoped stats below
+// honestly show 0/— rather than fabricate activity that isn't tracked yet.
+const A8I_CAMPAIGNS_KEY = "a8i_campaigns_v2";
+const A8I_CAMPAIGN_MEMBERS_KEY = "a8i_campaign_members"; // { campaignId: [creatorId, ...] }
+const A8I_CLIENT_NAME = "Demo Brand"; // stand-in until real client accounts/login exist
+
+function loadA8iCampaigns() {
+  try { return JSON.parse(localStorage.getItem(A8I_CAMPAIGNS_KEY) || "[]"); } catch { return []; }
+}
+function saveA8iCampaigns(list) { localStorage.setItem(A8I_CAMPAIGNS_KEY, JSON.stringify(list)); }
+
+function createA8iCampaign({ name, description, outreachGoal, giftGoal, startDate, endDate }) {
+  const list = loadA8iCampaigns();
+  const campaign = {
+    id: crypto.randomUUID ? crypto.randomUUID() : (Date.now() + "-" + Math.random().toString(36).slice(2)),
+    name: (name || "").trim(),
+    description: (description || "").trim(),
+    outreachGoal: outreachGoal ? Number(outreachGoal) : null,
+    giftGoal: giftGoal ? Number(giftGoal) : null,
+    startDate: startDate || null,
+    endDate: endDate || null,
+    createdAt: new Date().toISOString(),
+  };
+  list.push(campaign);
+  saveA8iCampaigns(list);
+  return campaign;
+}
+
+function getA8iCampaign(id) { return loadA8iCampaigns().find(c => c.id === id) || null; }
+
+function a8iCampaignStatus(c) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (c.endDate && c.endDate < today) return "completed";
+  if (c.startDate && c.startDate > today) return "upcoming";
+  return "active";
+}
+
+function loadA8iCampaignMembers() {
+  try { return JSON.parse(localStorage.getItem(A8I_CAMPAIGN_MEMBERS_KEY) || "{}"); } catch { return {}; }
+}
+
+function a8iCampaignCreatorCount(campaignId) {
+  return (loadA8iCampaignMembers()[campaignId] || []).length;
+}
+
+function renderClientModal() {
+  const campaigns = loadA8iCampaigns();
+  // Real total the home page can already compute honestly (creator counts
+  // from campaign membership); outreach/gift/post numbers stay "—" until
+  // Outreach/Gifting/Content Tracking are made campaign-aware.
+  const totalCreators = campaigns.reduce((sum, c) => sum + a8iCampaignCreatorCount(c.id), 0);
+  return `
+    <div class="overlay" id="client-modal-overlay">
+      <div class="modal-card client-modal-card">
+        <h3>${escHtml(A8I_CLIENT_NAME)}</h3>
+        <p>Totals across every campaign.</p>
+        <div class="kpi-grid client-kpi-grid">
+          <div class="kpi-tile"><div class="kpi-value">${totalCreators}</div><div class="kpi-label">Creators Pulled In</div></div>
+          <div class="kpi-tile"><div class="kpi-value">&mdash;</div><div class="kpi-label">Total Outreached</div></div>
+          <div class="kpi-tile"><div class="kpi-value">&mdash;</div><div class="kpi-label">Total Gifted</div></div>
+          <div class="kpi-tile"><div class="kpi-value">&mdash;</div><div class="kpi-label">Post Rate</div></div>
+          <div class="kpi-tile"><div class="kpi-value">&mdash;</div><div class="kpi-label">Opt-In Rate</div></div>
+        </div>
+        <p class="client-modal-note">Outreach, gift, post and opt-in totals turn on automatically once each step tracks activity per campaign.</p>
+        <div class="modal-actions"><button class="btn btn-outline" id="client-modal-close" type="button">Close</button></div>
+      </div>
+    </div>
+  `;
+}
+
+function wireClientSwitcher() {
+  const btn = document.getElementById("client-switch-btn");
+  if (!btn || btn.dataset.wired) return;
+  btn.dataset.wired = "1";
+  btn.addEventListener("click", () => {
+    document.body.insertAdjacentHTML("beforeend", renderClientModal());
+    const overlay = document.getElementById("client-modal-overlay");
+    const close = () => overlay.remove();
+    document.getElementById("client-modal-close").addEventListener("click", close);
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+  });
+}
+
 function renderOutline(items) {
   if (!items || !items.length) return "";
   return `<ol class="outline">` + items.map(item => `
@@ -48,6 +138,7 @@ function renderHeader({ onDark = true, back = null } = {}) {
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
     onScroll();
+    wireClientSwitcher();
   });
   return `
     <header class="site-header ${onDark ? "on-dark" : ""}">
@@ -56,8 +147,9 @@ function renderHeader({ onDark = true, back = null } = {}) {
         : `<a class="brand-mark" href="process.html"><img class="logo-mark" src="assets/symbol-horizontal-red.png" alt="Agency Eight"><span class="mark">AGENCY&nbsp;EIGHT &middot; A8I</span></a>`
       }
       <nav class="header-nav">
-        <a href="process.html">Process</a>
+        <a href="process.html">Campaigns</a>
         <a href="https://agency-eight.com" target="_blank" rel="noopener">Agency Eight &#8599;</a>
+        <button class="client-switch-btn" id="client-switch-btn" type="button">${escHtml(A8I_CLIENT_NAME)} <span class="caret">&#9662;</span></button>
       </nav>
     </header>
   `;

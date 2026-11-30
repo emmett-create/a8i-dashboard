@@ -3,58 +3,160 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A8I — Our Process</title>
+<title>A8I — Campaigns</title>
 <link rel="icon" href="assets/icon-red.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<section class="hero">
+<section class="hero hero-small">
 <div id="header"></div>
   <div class="hero-inner">
     <div class="eyebrow">Agency Eight</div>
-    <h1>A8I</h1>
-    <p class="sub">A lighter, self-serve version of Agency Eight.</p>
-    <div class="tagline">Built on Agency Eight's playbook</div>
+    <h1>Campaigns</h1>
+    <p class="sub">Every active program, in one place.</p>
   </div>
 </section>
 
-<div class="asterisk-divider">* * *</div>
-
 <section class="section">
-  <div class="section-head">
-    <h2>The Process</h2>
-    <p class="sub">Everything a Program Needs</p>
+  <div class="campaign-toolbar">
+    <input type="search" id="campaign-search" placeholder="Search campaigns…">
+    <select id="campaign-sort">
+      <option value="recent">Recent date</option>
+      <option value="name">Name</option>
+    </select>
+    <a class="btn btn-outline" href="sourcing.html">Full Master List</a>
+    <button class="btn btn-solid" id="open-create-campaign" type="button">+ Create new campaign</button>
   </div>
-  <div class="process-row">
-    <div class="side-logo" aria-hidden="true"><div class="mark"></div></div>
-    <div class="card-grid" id="card-grid"></div>
-    <div class="side-logo" aria-hidden="true"><div class="mark"></div></div>
-  </div>
+  <p class="campaign-count" id="campaign-count"></p>
+  <div class="campaign-grid" id="campaign-grid"></div>
 </section>
 
 <div id="footer"></div>
+<div id="modal-root"></div>
 
 <script src="common.js"></script>
 <script>
-const AREAS = [
-  { id: "onboarding",       num: 1, title: "Onboarding" },
-  { id: "sourcing",         num: 2, title: "Sourcing / Master List" },
-  { id: "outreach",         num: 3, title: "Outreach" },
-  { id: "gifting",          num: 4, title: "Gifting" },
-  { id: "order-placement",  num: 5, title: "Order Placement" },
-  { id: "content-tracking", num: 6, title: "Content Tracking" },
-  { id: "reporting",        num: 7, title: "Reporting" },
-];
-
 document.getElementById("header").innerHTML = renderHeader({ onDark: true });
 document.getElementById("footer").innerHTML = renderFooter();
-const lastAlone = AREAS.length % 3 === 1;
-document.getElementById("card-grid").innerHTML = AREAS.map((a, i) => `
-  <a class="area-card${(lastAlone && i === AREAS.length - 1) ? " span-full" : ""}" href="${a.id}.html">
-    <h3>${escHtml(a.title)}</h3>
-    <span class="arrow">&rarr;</span>
-  </a>
-`).join("");
+
+function goalRow(label, goal, current) {
+  if (!goal) return "";
+  const pct = Math.min(100, Math.round((current / goal) * 100));
+  return `
+    <div>
+      <div class="campaign-goal-label"><span>${escHtml(label)}</span><span>${current} / ${goal}</span></div>
+      <div class="campaign-goal-track"><div class="campaign-goal-fill" style="width:${pct}%"></div></div>
+    </div>`;
+}
+
+function renderCampaignCard(c) {
+  const status = a8iCampaignStatus(c);
+  const creators = a8iCampaignCreatorCount(c.id);
+  const statusLabel = status === "completed" ? "Completed" : status === "upcoming" ? "Upcoming" : "Active";
+  return `
+    <a class="campaign-card" href="campaign.html?id=${encodeURIComponent(c.id)}">
+      <div class="campaign-card-head">
+        <h3>${escHtml(c.name)}</h3>
+        <span class="campaign-pill ${status}">${statusLabel}</span>
+      </div>
+      ${c.description ? `<div class="campaign-card-desc">${escHtml(c.description)}</div>` : ""}
+      <div class="campaign-stats">
+        <div><div class="campaign-stat-value">${creators}</div><div class="campaign-stat-label">Creators</div></div>
+        <div><div class="campaign-stat-value">&mdash;</div><div class="campaign-stat-label">Outreached</div></div>
+        <div><div class="campaign-stat-value">&mdash;</div><div class="campaign-stat-label">Gifts Confirmed</div></div>
+      </div>
+      <div class="campaign-goals">
+        ${goalRow("Outreach goal", c.outreachGoal, 0)}
+        ${goalRow("Gift goal", c.giftGoal, 0)}
+      </div>
+      <span class="campaign-card-arrow">&rarr;</span>
+    </a>
+  `;
+}
+
+function render() {
+  const search = document.getElementById("campaign-search").value.trim().toLowerCase();
+  const sort = document.getElementById("campaign-sort").value;
+  let list = loadA8iCampaigns();
+  if (search) list = list.filter(c => c.name.toLowerCase().includes(search));
+  list = list.slice().sort((a, b) => {
+    if (sort === "name") return a.name.localeCompare(b.name);
+    return new Date(b.createdAt) - new Date(a.createdAt);
+  });
+  document.getElementById("campaign-count").textContent = `${list.length} campaign${list.length === 1 ? "" : "s"}`;
+  document.getElementById("campaign-grid").innerHTML = `
+    <div class="campaign-card-create" id="create-campaign-tile">
+      <span class="plus">+</span>
+      Create new campaign
+    </div>
+  ` + list.map(renderCampaignCard).join("");
+  document.getElementById("create-campaign-tile").addEventListener("click", openCreateCampaignModal);
+}
+
+function openCreateCampaignModal() {
+  document.getElementById("modal-root").innerHTML = `
+    <div class="overlay" id="create-campaign-overlay">
+      <div class="modal-card campaign-modal-card">
+        <h3>Create new campaign</h3>
+        <div class="field">
+          <label>Campaign name</label>
+          <input type="text" id="cc-name" placeholder="e.g. Fall Replenishment">
+        </div>
+        <div class="field">
+          <label>Description <span style="font-weight:400;color:var(--dim)">(optional)</span></label>
+          <input type="text" id="cc-description" placeholder="e.g. Gifting for the fall product launch">
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label>Outreach goal <span style="font-weight:400;color:var(--dim)">(optional)</span></label>
+            <input type="number" id="cc-outreach-goal" placeholder="No goal" min="0">
+          </div>
+          <div class="field">
+            <label>Gift goal <span style="font-weight:400;color:var(--dim)">(optional)</span></label>
+            <input type="number" id="cc-gift-goal" placeholder="No goal" min="0">
+          </div>
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label>Start date <span style="font-weight:400;color:var(--dim)">(optional)</span></label>
+            <input type="date" id="cc-start-date">
+          </div>
+          <div class="field">
+            <label>End date <span style="font-weight:400;color:var(--dim)">(optional)</span></label>
+            <input type="date" id="cc-end-date">
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" id="cc-cancel" type="button">Cancel</button>
+          <button class="btn btn-solid" id="cc-save" type="button">Create campaign</button>
+        </div>
+      </div>
+    </div>
+  `;
+  const overlay = document.getElementById("create-campaign-overlay");
+  const close = () => { document.getElementById("modal-root").innerHTML = ""; };
+  document.getElementById("cc-cancel").addEventListener("click", close);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+  document.getElementById("cc-save").addEventListener("click", () => {
+    const nameInput = document.getElementById("cc-name");
+    const name = nameInput.value.trim();
+    if (!name) { nameInput.focus(); return; }
+    const campaign = createA8iCampaign({
+      name,
+      description: document.getElementById("cc-description").value,
+      outreachGoal: document.getElementById("cc-outreach-goal").value,
+      giftGoal: document.getElementById("cc-gift-goal").value,
+      startDate: document.getElementById("cc-start-date").value,
+      endDate: document.getElementById("cc-end-date").value,
+    });
+    window.location.href = `campaign.html?id=${encodeURIComponent(campaign.id)}`;
+  });
+}
+
+document.getElementById("open-create-campaign").addEventListener("click", openCreateCampaignModal);
+document.getElementById("campaign-search").addEventListener("input", render);
+document.getElementById("campaign-sort").addEventListener("change", render);
+render();
 </script>
 </body>
 </html>

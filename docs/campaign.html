@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A8I — Campaign</title>
+<link rel="icon" href="assets/icon-red.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section class="hero hero-small">
+<div id="header"></div>
+  <div class="hero-inner">
+    <div class="eyebrow">Agency Eight &middot; Campaign</div>
+    <h1 id="campaign-title">&nbsp;</h1>
+    <p class="sub" id="campaign-desc"></p>
+    <div class="campaign-hero-stats" id="campaign-hero-stats"></div>
+  </div>
+</section>
+
+<div class="asterisk-divider">* * *</div>
+
+<section class="section" id="campaign-body">
+  <div class="section-head">
+    <h2>This Campaign's Process</h2>
+    <p class="sub">Jump into any step, in any order.</p>
+  </div>
+  <div class="process-row">
+    <div class="side-logo" aria-hidden="true"><div class="mark"></div></div>
+    <div class="card-grid" id="card-grid"></div>
+    <div class="side-logo" aria-hidden="true"><div class="mark"></div></div>
+  </div>
+</section>
+
+<div id="footer"></div>
+
+<script src="common.js"></script>
+<script>
+const params = new URLSearchParams(window.location.search);
+const campaignId = params.get("id");
+const campaign = campaignId ? getA8iCampaign(campaignId) : null;
+
+document.getElementById("header").innerHTML = renderHeader({ onDark: true, back: "process.html" });
+document.getElementById("footer").innerHTML = renderFooter();
+
+if (!campaign) {
+  document.getElementById("campaign-title").textContent = "Campaign not found";
+  document.getElementById("campaign-desc").textContent = "This campaign may have been removed — head back to Campaigns.";
+  document.getElementById("campaign-body").classList.add("hidden");
+} else {
+  document.title = `A8I — ${campaign.name}`;
+  document.getElementById("campaign-title").textContent = campaign.name;
+  document.getElementById("campaign-desc").textContent = campaign.description || "";
+
+  const creators = a8iCampaignCreatorCount(campaign.id);
+  const stats = [
+    { num: creators, lbl: "Creators" },
+    { num: "—", lbl: "Outreached" },
+    { num: "—", lbl: "Gifts Confirmed" },
+  ];
+  if (campaign.outreachGoal) stats.push({ num: `0 / ${campaign.outreachGoal}`, lbl: "Outreach Goal" });
+  if (campaign.giftGoal) stats.push({ num: `0 / ${campaign.giftGoal}`, lbl: "Gift Goal" });
+  document.getElementById("campaign-hero-stats").innerHTML = stats.map(s => `
+    <div class="campaign-hero-stat"><div class="num">${s.num}</div><div class="lbl">${escHtml(s.lbl)}</div></div>
+  `).join("");
+
+  // Onboarding intentionally excluded — that's a one-time per-client setup
+  // step (goals/KPIs feeding the Full Master List's Claude matching), not
+  // something that repeats per campaign.
+  const STEPS = [
+    { id: "sourcing",         title: "Master List" },
+    { id: "outreach",         title: "Outreach" },
+    { id: "gifting",          title: "Gifting" },
+    { id: "order-placement",  title: "Order Placement" },
+    { id: "content-tracking", title: "Content Tracking" },
+    { id: "reporting",        title: "Reporting" },
+  ];
+  document.getElementById("card-grid").innerHTML = STEPS.map(s => `
+    <a class="area-card" href="${s.id}.html?campaign=${encodeURIComponent(campaign.id)}">
+      <h3>${escHtml(s.title)}</h3>
+      <span class="arrow">&rarr;</span>
+    </a>
+  `).join("");
+}
+</script>
+</body>
+</html>
