@@ -16,6 +16,7 @@
     <p class="sub" id="cml-sub"></p>
   </div>
 </section>
+<div id="campaign-step-nav"></div>
 
 <section class="section src-section">
   <div id="content"></div>
@@ -31,7 +32,9 @@ const cmlCampaign = cmlCampaignId ? getA8iCampaign(cmlCampaignId) : null;
 document.getElementById("header").innerHTML = renderHeader({
   onDark: true,
   back: cmlCampaign ? `campaign.html?id=${encodeURIComponent(cmlCampaign.id)}` : "process.html",
+  campaignId: cmlCampaignId,
 });
+document.getElementById("campaign-step-nav").innerHTML = renderCampaignStepNav(cmlCampaignId, "campaign-master-list.html");
 document.getElementById("footer").innerHTML = renderFooter();
 
 // Same keys/helpers sourcing.html uses to read the Full Master List —

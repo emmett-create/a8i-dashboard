@@ -40,7 +40,7 @@ const params = new URLSearchParams(window.location.search);
 const campaignId = params.get("id");
 const campaign = campaignId ? getA8iCampaign(campaignId) : null;
 
-document.getElementById("header").innerHTML = renderHeader({ onDark: true, back: "process.html" });
+document.getElementById("header").innerHTML = renderHeader({ onDark: true, back: "process.html", campaignId: campaign?.id });
 document.getElementById("footer").innerHTML = renderFooter();
 
 if (!campaign) {

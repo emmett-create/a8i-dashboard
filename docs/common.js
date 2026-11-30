@@ -57,6 +57,50 @@ function a8iCampaignCreatorCount(campaignId) {
   return (loadA8iCampaignMembers()[campaignId] || []).length;
 }
 
+// Persistent step nav — shown on every campaign-scoped page (not just
+// campaign.html's own landing grid) so you can jump straight to any step
+// from inside any other step, not just from the campaign dashboard.
+const A8I_STEP_NAV = [
+  { href: "campaign-master-list.html", title: "Master List" },
+  { href: "outreach.html",             title: "Outreach" },
+  { href: "gifting.html",              title: "Gifting" },
+  { href: "order-placement.html",      title: "Order Placement" },
+  { href: "content-tracking.html",     title: "Content Tracking" },
+  { href: "reporting.html",            title: "Reporting" },
+];
+function renderCampaignStepNav(campaignId, currentHref) {
+  if (!campaignId) return "";
+  return `
+    <nav class="campaign-step-nav">
+      ${A8I_STEP_NAV.map(s => `<a href="${s.href}?campaign=${encodeURIComponent(campaignId)}" class="${s.href === currentHref ? "active" : ""}">${escHtml(s.title)}</a>`).join("")}
+    </nav>
+  `;
+}
+
+// Jump straight to any other campaign's dashboard from anywhere — shown
+// in the global header whenever at least one campaign exists. Always
+// lands on that campaign's own dashboard (campaign.html), not the same
+// sub-step, since different pages shape their own campaign param
+// differently (?campaign= vs campaign.html's own ?id=).
+function renderCampaignSwitcher(currentId) {
+  const campaigns = loadA8iCampaigns().slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  if (!campaigns.length) return "";
+  return `
+    <select class="campaign-switch-select" id="campaign-switch-select">
+      <option value="" ${!currentId ? "selected" : ""} disabled>Switch Campaign</option>
+      ${campaigns.map(c => `<option value="${escHtml(c.id)}" ${c.id === currentId ? "selected" : ""}>${escHtml(c.name)}</option>`).join("")}
+    </select>
+  `;
+}
+function wireCampaignSwitcher() {
+  const sel = document.getElementById("campaign-switch-select");
+  if (!sel || sel.dataset.wired) return;
+  sel.dataset.wired = "1";
+  sel.addEventListener("change", () => {
+    if (sel.value) window.location.href = `campaign.html?id=${encodeURIComponent(sel.value)}`;
+  });
+}
+
 function renderClientModal() {
   const campaigns = loadA8iCampaigns();
   // Real total the home page can already compute honestly (creator counts
@@ -126,7 +170,7 @@ function renderRowList(rows) {
   `).join("") + `</div>`;
 }
 
-function renderHeader({ onDark = true, back = null } = {}) {
+function renderHeader({ onDark = true, back = null, campaignId = null } = {}) {
   // Fixed-position header is inserted after this returns, so the listener
   // has to wait a frame before the element actually exists in the DOM.
   requestAnimationFrame(() => {
@@ -142,6 +186,7 @@ function renderHeader({ onDark = true, back = null } = {}) {
     window.addEventListener("resize", onScroll, { passive: true });
     onScroll();
     wireClientSwitcher();
+    wireCampaignSwitcher();
   });
   return `
     <header class="site-header ${onDark ? "on-dark" : ""}">
@@ -152,6 +197,7 @@ function renderHeader({ onDark = true, back = null } = {}) {
       <nav class="header-nav">
         <a href="process.html">Home</a>
         <a href="sourcing.html">Full Master List</a>
+        ${renderCampaignSwitcher(campaignId)}
         <a href="https://agency-eight.com" target="_blank" rel="noopener">Agency Eight &#8599;</a>
         <button class="client-switch-btn" id="client-switch-btn" type="button">${escHtml(A8I_CLIENT_NAME)} <span class="caret">&#9662;</span></button>
       </nav>
