@@ -49,6 +49,9 @@ function a8iCampaignStatus(c) {
 function loadA8iCampaignMembers() {
   try { return JSON.parse(localStorage.getItem(A8I_CAMPAIGN_MEMBERS_KEY) || "{}"); } catch { return {}; }
 }
+function saveA8iCampaignMembers(members) {
+  localStorage.setItem(A8I_CAMPAIGN_MEMBERS_KEY, JSON.stringify(members));
+}
 
 function a8iCampaignCreatorCount(campaignId) {
   return (loadA8iCampaignMembers()[campaignId] || []).length;

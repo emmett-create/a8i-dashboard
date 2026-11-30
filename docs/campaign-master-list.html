@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Master List — A8I</title>
+<link rel="icon" href="assets/icon-red.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section class="hero hero-small">
+<div id="header"></div>
+  <div class="hero-inner">
+    <div class="eyebrow" id="cml-eyebrow">Agency Eight</div>
+    <h1>Master List</h1>
+    <p class="sub" id="cml-sub"></p>
+  </div>
+</section>
+
+<section class="section src-section">
+  <div id="content"></div>
+</section>
+
+<div id="footer"></div>
+<script src="common.js"></script>
+<script>
+document.getElementById("header").innerHTML = renderHeader({ onDark: true, back: "process.html" });
+document.getElementById("footer").innerHTML = renderFooter();
+
+// Same keys/helpers sourcing.html uses to read the Full Master List —
+// duplicated here (own script scope, own HTML file) rather than shared,
+// matching how this prototype already duplicates small per-page helpers
+// (see sourcing.html's own follower-slider comment).
+const DECISIONS_KEY = "a8i_creator_decisions";
+const KNOWN_KEY = "a8i_known_creators";
+function loadDecisions() { try { return JSON.parse(localStorage.getItem(DECISIONS_KEY) || "{}"); } catch { return {}; } }
+function loadKnown() { try { return JSON.parse(localStorage.getItem(KNOWN_KEY) || "{}"); } catch { return {}; } }
+
+function fmtFollowers(n) { return n == null ? "—" : n.toLocaleString(); }
+function platLink(url, label) {
+  return url ? `<a class="plat-link" href="${escHtml(url)}" target="_blank" rel="noopener">${escHtml(label)}</a>` : `<span class="dim">—</span>`;
+}
+function igCell(c) { return c.ig_handle ? platLink(c.ig_url, "@" + c.ig_handle) : `<span class="dim">—</span>`; }
+function ttCell(c) { return c.tt_handle ? platLink(c.tt_url, "@" + c.tt_handle) : `<span class="dim">—</span>`; }
+function cellOr(v) { return v ? escHtml(v) : `<span class="dim">—</span>`; }
+
+const FOLLOWER_SCALE = [0, 1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000, 2000000, 5000000, 10000000, 25000000];
+function followerIdxLabel(idx, isMax) {
+  const v = FOLLOWER_SCALE[idx];
+  if (v === 0) return "0";
+  const label = v >= 1000000 ? (v / 1000000) + "M" : (v / 1000) + "K";
+  return (isMax && idx === FOLLOWER_SCALE.length - 1) ? label + "+" : label;
+}
+function followerValueAtPct(pct) {
+  return FOLLOWER_SCALE[Math.round((pct / 100) * (FOLLOWER_SCALE.length - 1))];
+}
+function rangeSliderHTML(prefix) {
+  return `
+    <div class="src-range-filter">
+      <div class="src-range-label">Followers</div>
+      <div class="range-slider" id="${prefix}-slider">
+        <div class="range-track"></div>
+        <div class="range-fill" id="${prefix}-fill"></div>
+        <input type="range" min="0" max="100" value="0" id="${prefix}-min">
+        <input type="range" min="0" max="100" value="100" id="${prefix}-max">
+      </div>
+      <div class="range-labels"><span id="${prefix}-min-label"></span><span>&ndash;</span><span id="${prefix}-max-label"></span></div>
+    </div>
+  `;
+}
+function initRangeSlider(prefix, onChange) {
+  const fMin = document.getElementById(`${prefix}-min`);
+  const fMax = document.getElementById(`${prefix}-max`);
+  function syncUI() {
+    document.getElementById(`${prefix}-fill`).style.left = fMin.value + "%";
+    document.getElementById(`${prefix}-fill`).style.width = (fMax.value - fMin.value) + "%";
+    document.getElementById(`${prefix}-min-label`).textContent = followerIdxLabel(Math.round((+fMin.value / 100) * (FOLLOWER_SCALE.length - 1)), false);
+    document.getElementById(`${prefix}-max-label`).textContent = followerIdxLabel(Math.round((+fMax.value / 100) * (FOLLOWER_SCALE.length - 1)), true);
+  }
+  fMin.addEventListener("input", () => { if (+fMin.value > +fMax.value) fMin.value = fMax.value; syncUI(); onChange(); });
+  fMax.addEventListener("input", () => { if (+fMax.value < +fMin.value) fMax.value = fMin.value; syncUI(); onChange(); });
+  syncUI();
+  return {
+    getMin: () => followerValueAtPct(+fMin.value),
+    getMax: () => (+fMax.value === 100 ? Infinity : followerValueAtPct(+fMax.value)),
+  };
+}
+
+function multiselectHTML(prefix, label) {
+  return `
+    <div class="multiselect" id="${prefix}">
+      <button type="button" class="multiselect-btn" id="${prefix}-btn">All ${escHtml(label)}</button>
+      <div class="multiselect-panel hidden" id="${prefix}-panel"></div>
+    </div>
+  `;
+}
+function initMultiselect(prefix, options, label, onChange) {
+  const root = document.getElementById(prefix);
+  const btn = document.getElementById(`${prefix}-btn`);
+  const panel = document.getElementById(`${prefix}-panel`);
+  const selected = new Set();
+  panel.innerHTML = options.map(v => `<label><input type="checkbox" value="${escHtml(v)}"> ${escHtml(v)}</label>`).join("");
+  function updateBtnLabel() {
+    btn.textContent = selected.size === 0 ? `All ${label}` : `${selected.size} ${label} selected`;
+  }
+  panel.querySelectorAll("input[type=checkbox]").forEach(cb => {
+    cb.addEventListener("change", () => {
+      if (cb.checked) selected.add(cb.value); else selected.delete(cb.value);
+      updateBtnLabel();
+      onChange();
+    });
+  });
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    document.querySelectorAll(".multiselect-panel").forEach(p => { if (p !== panel) p.classList.add("hidden"); });
+    panel.classList.toggle("hidden");
+  });
+  document.addEventListener("click", (e) => { if (!root.contains(e.target)) panel.classList.add("hidden"); });
+  return { getSelected: () => selected };
+}
+
+const params = new URLSearchParams(window.location.search);
+const campaignId = params.get("campaign");
+const campaign = campaignId ? getA8iCampaign(campaignId) : null;
+const content = document.getElementById("content");
+
+if (!campaign) {
+  document.getElementById("cml-sub").textContent = "Campaign not found.";
+  content.innerHTML = `<div class="empty-state">This campaign may have been removed.<br><a href="process.html">Back to Campaigns &rarr;</a></div>`;
+} else {
+  document.title = `${campaign.name} — Master List`;
+  document.getElementById("cml-eyebrow").textContent = `Agency Eight · ${campaign.name}`;
+
+  const decisions = loadDecisions();
+  const known = loadKnown();
+  const fullList = Object.values(known).filter(c => decisions[c.id] === "yes");
+
+  const allMembers = loadA8iCampaignMembers();
+  let memberIds = new Set(allMembers[campaignId] || []);
+
+  function persistMembers() {
+    allMembers[campaignId] = [...memberIds];
+    saveA8iCampaignMembers(allMembers);
+  }
+
+  function render() {
+    document.getElementById("cml-sub").textContent = memberIds.size
+      ? `${memberIds.size} creator${memberIds.size === 1 ? "" : "s"} pulled in for this campaign.`
+      : "Pull creators in from the Full Master List to get started.";
+    if (memberIds.size === 0) renderPicker();
+    else renderCampaignList();
+  }
+
+  function tableShell({ toolbar, columns, bodyId, extraClass = "" }) {
+    return `
+      ${toolbar}
+      <p class="src-shown-count" id="shown-count"></p>
+      <div class="src-table-wrap">
+        <table class="src-table ${extraClass}">
+          <thead><tr>${columns}</tr></thead>
+          <tbody id="${bodyId}"></tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  // ── First-time (or "add more"): filter the Full Master List, pick who
+  // fits this campaign, add them in. This is the "onboarding" step for a
+  // campaign's own list — it filters the already-approved pool rather than
+  // re-running Claude matching, since that pool is already curated. ──────
+  function renderPicker() {
+    if (!fullList.length) {
+      content.innerHTML = `
+        <div class="empty-state">
+          The Full Master List is empty.<br>
+          <a href="sourcing.html">Go build it first &rarr;</a>
+        </div>`;
+      return;
+    }
+
+    const selected = new Set();
+
+    content.innerHTML = `
+      <div class="src-label">Pull Creators Into This Campaign</div>
+      <p class="review-summary">Filter the Full Master List down to who fits ${escHtml(campaign.name)}, then add them in. You can always come back and add more later.</p>
+      ${tableShell({
+        toolbar: `
+          <div class="src-toolbar">
+            <input type="search" id="pick-search" placeholder="Search name or handle…">
+            <select id="pick-filter-client"><option value="">All clients</option></select>
+            <select id="pick-filter-gender"><option value="">All genders</option></select>
+            ${multiselectHTML("pick-filter-vertical", "verticals")}
+          </div>
+          ${rangeSliderHTML("pick-follower")}
+        `,
+        columns: `
+          <th class="no-sort"><input type="checkbox" id="pick-select-all"></th>
+          <th class="no-sort">Name</th>
+          <th class="no-sort">Instagram</th>
+          <th class="no-sort">TikTok</th>
+          <th class="no-sort">Followers</th>
+          <th class="no-sort">Vertical</th>
+          <th class="no-sort">Gender</th>
+          <th class="no-sort">Client</th>
+        `,
+        bodyId: "pick-tbody",
+        extraClass: "master-table",
+      })}
+      <div class="form-cta">
+        <button class="btn btn-solid" id="pick-add-btn" type="button" aria-disabled="true">Add 0 creators to this campaign</button>
+      </div>
+    `;
+
+    const clientSel = document.getElementById("pick-filter-client");
+    [...new Set(fullList.map(c => c.client).filter(Boolean))].sort().forEach(v => {
+      clientSel.insertAdjacentHTML("beforeend", `<option value="${escHtml(v)}">${escHtml(v)}</option>`);
+    });
+    const genderSel = document.getElementById("pick-filter-gender");
+    [...new Set(fullList.map(c => c.gender).filter(Boolean))].sort().forEach(v => {
+      genderSel.insertAdjacentHTML("beforeend", `<option value="${escHtml(v)}">${escHtml(v)}</option>`);
+    });
+    const verticalOptions = [...new Set(fullList.map(c => c.vertical).filter(Boolean))].sort();
+    const verticalFilter = initMultiselect("pick-filter-vertical", verticalOptions, "verticals", () => renderRows());
+    const followerFilter = initRangeSlider("pick-follower", () => renderRows());
+
+    function updateAddBtn() {
+      const btn = document.getElementById("pick-add-btn");
+      btn.textContent = `Add ${selected.size} creator${selected.size === 1 ? "" : "s"} to this campaign`;
+      btn.toggleAttribute("aria-disabled", selected.size === 0);
+    }
+
+    function renderRows() {
+      const q = document.getElementById("pick-search").value.trim().toLowerCase();
+      const clientFilter = document.getElementById("pick-filter-client").value;
+      const genderFilter = document.getElementById("pick-filter-gender").value;
+      const verticalSelected = verticalFilter.getSelected();
+      const fMin = followerFilter.getMin(), fMax = followerFilter.getMax();
+
+      const rows = fullList.filter(c => {
+        if (memberIds.has(c.id)) return false; // already in this campaign
+        if (clientFilter && c.client !== clientFilter) return false;
+        if (genderFilter && c.gender !== genderFilter) return false;
+        if (verticalSelected.size && !verticalSelected.has(c.vertical)) return false;
+        const followers = c.followers || 0;
+        if (followers < fMin || followers > fMax) return false;
+        if (q && !`${c.name} ${c.ig_handle || ""} ${c.tt_handle || ""}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById("shown-count").textContent = `Showing ${rows.length.toLocaleString()} of ${fullList.length.toLocaleString()} in the Full Master List`;
+
+      document.getElementById("pick-tbody").innerHTML = rows.length ? rows.map(c => `
+        <tr data-id="${escHtml(c.id)}">
+          <td><input type="checkbox" class="pick-chk" data-id="${escHtml(c.id)}" ${selected.has(c.id) ? "checked" : ""}></td>
+          <td class="name-cell">${escHtml(c.name)}</td>
+          <td>${igCell(c)}</td>
+          <td>${ttCell(c)}</td>
+          <td class="num-cell">${fmtFollowers(c.followers)}</td>
+          <td>${cellOr(c.vertical)}</td>
+          <td>${cellOr(c.gender)}</td>
+          <td>${escHtml(c.client)}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="8" class="dim" style="text-align:center;padding:30px">No creators match these filters.</td></tr>`;
+
+      document.querySelectorAll(".pick-chk").forEach(cb => {
+        cb.addEventListener("change", () => {
+          if (cb.checked) selected.add(cb.dataset.id); else selected.delete(cb.dataset.id);
+          updateAddBtn();
+        });
+      });
+    }
+
+    document.getElementById("pick-select-all").addEventListener("change", (e) => {
+      document.querySelectorAll(".pick-chk").forEach(cb => {
+        cb.checked = e.target.checked;
+        if (e.target.checked) selected.add(cb.dataset.id); else selected.delete(cb.dataset.id);
+      });
+      updateAddBtn();
+    });
+
+    ["pick-search", "pick-filter-client", "pick-filter-gender"].forEach(id => {
+      document.getElementById(id).addEventListener("input", renderRows);
+    });
+
+    document.getElementById("pick-add-btn").addEventListener("click", () => {
+      if (!selected.size) return;
+      selected.forEach(id => memberIds.add(id));
+      persistMembers();
+      render();
+    });
+
+    updateAddBtn();
+    renderRows();
+  }
+
+  // ── Once this campaign has creators: show its own pulled-in list ───────
+  function renderCampaignList() {
+    const rows0 = fullList.filter(c => memberIds.has(c.id));
+
+    content.innerHTML = `
+      <div class="src-label">${escHtml(campaign.name)}'s Master List</div>
+      <div class="src-toolbar">
+        <input type="search" id="cl-search" placeholder="Search name or handle…">
+        <button class="btn btn-outline" id="cl-add-more" type="button">+ Add more from Full Master List</button>
+      </div>
+      <p class="src-shown-count" id="shown-count"></p>
+      <div class="src-table-wrap">
+        <table class="src-table master-table">
+          <thead><tr>
+            <th class="no-sort">Name</th>
+            <th class="no-sort">Instagram</th>
+            <th class="no-sort">TikTok</th>
+            <th class="no-sort">Followers</th>
+            <th class="no-sort">Vertical</th>
+            <th class="no-sort">Gender</th>
+            <th class="no-sort">Client</th>
+            <th class="no-sort">Remove</th>
+          </tr></thead>
+          <tbody id="cl-tbody"></tbody>
+        </table>
+      </div>
+    `;
+
+    document.getElementById("cl-add-more").addEventListener("click", renderPicker);
+
+    function renderRows() {
+      const q = document.getElementById("cl-search").value.trim().toLowerCase();
+      const rows = rows0.filter(c => !q || `${c.name} ${c.ig_handle || ""} ${c.tt_handle || ""}`.toLowerCase().includes(q));
+      document.getElementById("shown-count").textContent = `Showing ${rows.length.toLocaleString()} of ${rows0.length.toLocaleString()} pulled in`;
+      document.getElementById("cl-tbody").innerHTML = rows.length ? rows.map(c => `
+        <tr data-id="${escHtml(c.id)}">
+          <td class="name-cell">${escHtml(c.name)}</td>
+          <td>${igCell(c)}</td>
+          <td>${ttCell(c)}</td>
+          <td class="num-cell">${fmtFollowers(c.followers)}</td>
+          <td>${cellOr(c.vertical)}</td>
+          <td>${cellOr(c.gender)}</td>
+          <td>${escHtml(c.client)}</td>
+          <td><button class="remove-btn" type="button" data-id="${escHtml(c.id)}">Remove</button></td>
+        </tr>
+      `).join("") : `<tr><td colspan="8" class="dim" style="text-align:center;padding:30px">No creators match this search.</td></tr>`;
+
+      document.querySelectorAll(".remove-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          memberIds.delete(btn.dataset.id);
+          persistMembers();
+          render();
+        });
+      });
+    }
+
+    document.getElementById("cl-search").addEventListener("input", renderRows);
+    renderRows();
+  }
+
+  render();
+}
+</script>
+</body>
+</html>

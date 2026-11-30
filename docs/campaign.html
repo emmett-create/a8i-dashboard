@@ -68,15 +68,15 @@ if (!campaign) {
   // step (goals/KPIs feeding the Full Master List's Claude matching), not
   // something that repeats per campaign.
   const STEPS = [
-    { id: "sourcing",         title: "Master List" },
-    { id: "outreach",         title: "Outreach" },
-    { id: "gifting",          title: "Gifting" },
-    { id: "order-placement",  title: "Order Placement" },
-    { id: "content-tracking", title: "Content Tracking" },
-    { id: "reporting",        title: "Reporting" },
+    { href: "campaign-master-list.html", title: "Master List" },
+    { href: "outreach.html",             title: "Outreach" },
+    { href: "gifting.html",              title: "Gifting" },
+    { href: "order-placement.html",      title: "Order Placement" },
+    { href: "content-tracking.html",      title: "Content Tracking" },
+    { href: "reporting.html",             title: "Reporting" },
   ];
   document.getElementById("card-grid").innerHTML = STEPS.map(s => `
-    <a class="area-card" href="${s.id}.html?campaign=${encodeURIComponent(campaign.id)}">
+    <a class="area-card" href="${s.href}?campaign=${encodeURIComponent(campaign.id)}">
       <h3>${escHtml(s.title)}</h3>
       <span class="arrow">&rarr;</span>
     </a>
