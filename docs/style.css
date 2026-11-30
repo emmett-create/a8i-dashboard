@@ -788,14 +788,6 @@ html, body { height: 100%; }
 
 /* ── Campaigns hub (home page) ────────────────────────────────────────── */
 .campaign-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
-.campaign-toolbar .btn-solid, .campaign-toolbar .btn-outline { margin-left: auto; }
-.campaign-toolbar .btn-outline { margin-left: 0; }
-.campaign-toolbar input[type=search], .campaign-toolbar select {
-  font-family: var(--display); font-size: 13px; font-weight: 600; padding: 10px 14px; border: 1.5px solid var(--line);
-  border-radius: 0; background: var(--white); color: var(--black); outline: none; transition: border-color .15s ease;
-}
-.campaign-toolbar input[type=search] { min-width: 220px; flex: 1 1 220px; }
-.campaign-toolbar input[type=search]:focus, .campaign-toolbar select:focus { border-color: var(--red); }
 .campaign-count { font-size: 12px; color: var(--dim); margin: 0 0 20px; }
 .campaign-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 @media (max-width: 900px) { .campaign-grid { grid-template-columns: 1fr 1fr; } }

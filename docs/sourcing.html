@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sourcing — A8I</title>
+<title>Full Master List — A8I</title>
 <link rel="icon" href="assets/icon-red.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<section class="hero" style="padding-bottom:40px">
+<section class="hero hero-small">
 <div id="header"></div>
-  <div class="hero-inner" style="padding-top:50px">
-    <div class="eyebrow">A8I &middot; 02</div>
-    <h1>Sourcing</h1>
+  <div class="hero-inner">
+    <div class="eyebrow">Agency Eight</div>
+    <h1>Full Master List</h1>
+    <p class="sub">Claude-sourced creators, reviewed once, reused by every campaign.</p>
   </div>
 </section>
 
@@ -24,13 +25,11 @@
   <div id="content"></div>
 </section>
 
-<div id="page-nav"></div>
 <div id="footer"></div>
 <script src="common.js"></script>
 <script>
 document.getElementById("header").innerHTML = renderHeader({ onDark: true, back: "process.html" });
 document.getElementById("footer").innerHTML = renderFooter();
-document.getElementById("page-nav").innerHTML = renderPageNav("sourcing");
 
 const DECISIONS_KEY = "a8i_creator_decisions";
 const KNOWN_KEY = "a8i_known_creators";
@@ -161,7 +160,11 @@ if (saved) {
 
 const content = document.getElementById("content");
 const tabs = document.querySelectorAll(".src-tab");
-let activeTab = "review";
+// Once a master list exists, "Full Master List" should always land you on
+// it directly rather than back through the review/builder flow — the
+// builder is only the first-run experience.
+const hasApprovedCreators = Object.keys(known).some(id => decisions[id] === "yes");
+let activeTab = hasApprovedCreators ? "master" : "review";
 
 tabs.forEach(btn => {
   btn.addEventListener("click", () => {
@@ -518,6 +521,7 @@ function renderMasterTab() {
   render();
 }
 
+tabs.forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
 renderActiveTab();
 </script>
 </body>

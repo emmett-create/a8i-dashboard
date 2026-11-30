@@ -19,13 +19,7 @@
 
 <section class="section">
   <div class="campaign-toolbar">
-    <input type="search" id="campaign-search" placeholder="Search campaigns…">
-    <select id="campaign-sort">
-      <option value="recent">Recent date</option>
-      <option value="name">Name</option>
-    </select>
     <a class="btn btn-outline" href="sourcing.html">Full Master List</a>
-    <button class="btn btn-solid" id="open-create-campaign" type="button">+ Create new campaign</button>
   </div>
   <p class="campaign-count" id="campaign-count"></p>
   <div class="campaign-grid" id="campaign-grid"></div>
@@ -75,14 +69,7 @@ function renderCampaignCard(c) {
 }
 
 function render() {
-  const search = document.getElementById("campaign-search").value.trim().toLowerCase();
-  const sort = document.getElementById("campaign-sort").value;
-  let list = loadA8iCampaigns();
-  if (search) list = list.filter(c => c.name.toLowerCase().includes(search));
-  list = list.slice().sort((a, b) => {
-    if (sort === "name") return a.name.localeCompare(b.name);
-    return new Date(b.createdAt) - new Date(a.createdAt);
-  });
+  const list = loadA8iCampaigns().slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   document.getElementById("campaign-count").textContent = `${list.length} campaign${list.length === 1 ? "" : "s"}`;
   document.getElementById("campaign-grid").innerHTML = `
     <div class="campaign-card-create" id="create-campaign-tile">
@@ -153,9 +140,6 @@ function openCreateCampaignModal() {
   });
 }
 
-document.getElementById("open-create-campaign").addEventListener("click", openCreateCampaignModal);
-document.getElementById("campaign-search").addEventListener("input", render);
-document.getElementById("campaign-sort").addEventListener("change", render);
 render();
 </script>
 </body>
