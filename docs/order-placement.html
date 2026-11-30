@@ -16,6 +16,7 @@
   </div>
 </section>
 <div id="campaign-step-nav"></div>
+<div id="page-nav"></div>
 
 <section class="section src-section">
   <div id="op-main" class="hidden">
@@ -39,6 +40,7 @@ document.getElementById("header").innerHTML = renderHeader({
   campaignId: campaignId,
 });
 document.getElementById("campaign-step-nav").innerHTML = renderCampaignStepNav(campaignId, "order-placement.html");
+document.getElementById("page-nav").innerHTML = renderCampaignStepPageNav(campaignId, "order-placement.html");
 document.getElementById("footer").innerHTML = renderFooter();
 if (campaign) document.getElementById("op-eyebrow").textContent = `Agency Eight · ${campaign.name}`;
 

@@ -16,6 +16,7 @@
   </div>
 </section>
 <div id="campaign-step-nav"></div>
+<div id="page-nav"></div>
 
 <section class="section src-section">
   <div id="ct-main" class="hidden">
@@ -67,6 +68,7 @@ document.getElementById("header").innerHTML = renderHeader({
   campaignId: campaignId,
 });
 document.getElementById("campaign-step-nav").innerHTML = renderCampaignStepNav(campaignId, "content-tracking.html");
+document.getElementById("page-nav").innerHTML = renderCampaignStepPageNav(campaignId, "content-tracking.html");
 document.getElementById("footer").innerHTML = renderFooter();
 if (campaign) document.getElementById("ct-eyebrow").textContent = `Agency Eight · ${campaign.name}`;
 

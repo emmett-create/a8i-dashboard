@@ -77,6 +77,23 @@ function renderCampaignStepNav(campaignId, currentHref) {
   `;
 }
 
+// Floating quick prev/next (reuses the same .page-nav styling the old
+// linear Onboarding->Reporting flow used) — a fast shortcut alongside the
+// step nav bar above, not a replacement for it; steps still aren't forced
+// into any order, this is just "what's likely next/previous."
+function renderCampaignStepPageNav(campaignId, currentHref) {
+  if (!campaignId) return "";
+  const idx = A8I_STEP_NAV.findIndex(s => s.href === currentHref);
+  if (idx === -1) return "";
+  const prev = idx > 0 ? A8I_STEP_NAV[idx - 1] : null;
+  const next = idx < A8I_STEP_NAV.length - 1 ? A8I_STEP_NAV[idx + 1] : null;
+  const campaignQS = `?campaign=${encodeURIComponent(campaignId)}`;
+  return `
+    ${prev ? `<a class="page-nav page-nav-prev" href="${prev.href}${campaignQS}"><span class="page-nav-arrow">&larr;</span><span class="page-nav-label">${escHtml(prev.title)}</span></a>` : ""}
+    ${next ? `<a class="page-nav page-nav-next" href="${next.href}${campaignQS}"><span class="page-nav-label">${escHtml(next.title)}</span><span class="page-nav-arrow">&rarr;</span></a>` : ""}
+  `;
+}
+
 // Jump straight to any other campaign's dashboard from anywhere — shown
 // in the global header whenever at least one campaign exists. Always
 // lands on that campaign's own dashboard (campaign.html), not the same

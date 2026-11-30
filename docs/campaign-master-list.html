@@ -17,6 +17,7 @@
   </div>
 </section>
 <div id="campaign-step-nav"></div>
+<div id="page-nav"></div>
 
 <section class="section src-section">
   <div id="content"></div>
@@ -35,6 +36,7 @@ document.getElementById("header").innerHTML = renderHeader({
   campaignId: cmlCampaignId,
 });
 document.getElementById("campaign-step-nav").innerHTML = renderCampaignStepNav(cmlCampaignId, "campaign-master-list.html");
+document.getElementById("page-nav").innerHTML = renderCampaignStepPageNav(cmlCampaignId, "campaign-master-list.html");
 document.getElementById("footer").innerHTML = renderFooter();
 
 // Same keys/helpers sourcing.html uses to read the Full Master List —
