@@ -147,7 +147,8 @@ function renderHeader({ onDark = true, back = null } = {}) {
         : `<a class="brand-mark" href="process.html"><img class="logo-mark" src="assets/symbol-horizontal-red.png" alt="Agency Eight"><span class="mark">AGENCY&nbsp;EIGHT &middot; A8I</span></a>`
       }
       <nav class="header-nav">
-        <a href="process.html">Campaigns</a>
+        <a href="process.html">Home</a>
+        <a href="sourcing.html">Full Master List</a>
         <a href="https://agency-eight.com" target="_blank" rel="noopener">Agency Eight &#8599;</a>
         <button class="client-switch-btn" id="client-switch-btn" type="button">${escHtml(A8I_CLIENT_NAME)} <span class="caret">&#9662;</span></button>
       </nav>
