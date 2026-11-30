@@ -24,7 +24,14 @@
 <div id="footer"></div>
 <script src="common.js"></script>
 <script>
-document.getElementById("header").innerHTML = renderHeader({ onDark: true, back: "process.html" });
+const cmlParams = new URLSearchParams(window.location.search);
+const cmlCampaignId = cmlParams.get("campaign");
+const cmlCampaign = cmlCampaignId ? getA8iCampaign(cmlCampaignId) : null;
+
+document.getElementById("header").innerHTML = renderHeader({
+  onDark: true,
+  back: cmlCampaign ? `campaign.html?id=${encodeURIComponent(cmlCampaign.id)}` : "process.html",
+});
 document.getElementById("footer").innerHTML = renderFooter();
 
 // Same keys/helpers sourcing.html uses to read the Full Master List —
@@ -119,9 +126,8 @@ function initMultiselect(prefix, options, label, onChange) {
   return { getSelected: () => selected };
 }
 
-const params = new URLSearchParams(window.location.search);
-const campaignId = params.get("campaign");
-const campaign = campaignId ? getA8iCampaign(campaignId) : null;
+const campaignId = cmlCampaignId;
+const campaign = cmlCampaign;
 const content = document.getElementById("content");
 
 if (!campaign) {

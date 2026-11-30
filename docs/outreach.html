@@ -8,22 +8,23 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<section class="hero" style="padding-bottom:40px">
+<section class="hero hero-small">
 <div id="header"></div>
-  <div class="hero-inner" style="padding-top:50px">
-    <div class="eyebrow">A8I &middot; 03</div>
+  <div class="hero-inner">
+    <div class="eyebrow" id="oc-eyebrow">Agency Eight</div>
     <h1>Outreach</h1>
   </div>
 </section>
 
 <section class="section src-section" style="padding-top:60px">
-  <div class="src-tabs" id="src-tabs">
+  <div class="src-tabs hidden" id="src-tabs">
     <button class="src-tab active" data-tab="tracking" type="button">Tracking</button>
     <button class="src-tab" data-tab="formgen" type="button">Form Generator</button>
     <button class="src-tab" data-tab="copy" type="button">Outreach Copy</button>
     <button class="src-tab" data-tab="inbox" type="button">Inbox <span class="mock-flag">Mockup</span></button>
   </div>
-  <div id="content"></div>
+  <div id="content" class="hidden"></div>
+  <div id="no-campaign" class="hidden"><div class="empty-state">This campaign may have been removed.<br><a href="process.html">Back to Campaigns &rarr;</a></div></div>
 </section>
 
 <div class="overlay hidden" id="key-overlay">
@@ -38,7 +39,6 @@
   </div>
 </div>
 
-<div id="page-nav"></div>
 <div id="footer"></div>
 <script src="common.js"></script>
 
@@ -62,9 +62,16 @@ window.extractPdfText = async function extractPdfText(file) {
 </script>
 
 <script>
-document.getElementById("header").innerHTML = renderHeader({ onDark: true, back: "process.html" });
+const params = new URLSearchParams(window.location.search);
+const campaignId = params.get("campaign");
+const campaign = campaignId ? getA8iCampaign(campaignId) : null;
+
+document.getElementById("header").innerHTML = renderHeader({
+  onDark: true,
+  back: campaign ? `campaign.html?id=${encodeURIComponent(campaign.id)}` : "process.html",
+});
 document.getElementById("footer").innerHTML = renderFooter();
-document.getElementById("page-nav").innerHTML = renderPageNav("outreach");
+if (campaign) document.getElementById("oc-eyebrow").textContent = `Agency Eight · ${campaign.name}`;
 
 const KNOWN_KEY = "a8i_known_creators";
 const DECISIONS_KEY = "a8i_creator_decisions";
@@ -134,6 +141,7 @@ function personalizeMessage(template, c) {
 const known = loadKnown();
 const decisions = loadDecisions();
 let tracking = loadTracking();
+const campaignMemberIds = new Set(campaignId ? (loadA8iCampaignMembers()[campaignId] || []) : []);
 const content = document.getElementById("content");
 const tabs = document.querySelectorAll(".src-tab");
 let activeTab = "tracking";
@@ -436,13 +444,13 @@ function showUndoBanner(message) {
 // ── Tab 1: Tracking (moved here from Sourcing — this is where progress on
 // an approved creator actually lives once sourcing is done) ──────────────
 function renderTrackingTab() {
-  const approvedCreators = Object.values(known).filter(c => decisions[c.id] === "yes");
+  const approvedCreators = Object.values(known).filter(c => decisions[c.id] === "yes" && campaignMemberIds.has(c.id));
 
   if (!approvedCreators.length) {
     content.innerHTML = `
       <div class="empty-state">
-        No creators approved yet.<br>
-        Head to Sourcing and start voting "Y" — approved creators show up here for status tracking.
+        No creators pulled into this campaign yet.<br>
+        <a href="campaign-master-list.html?campaign=${encodeURIComponent(campaignId)}">Go pull some in from the Master List &rarr;</a>
       </div>
     `;
     return;
@@ -638,13 +646,13 @@ function renderTrackingTab() {
 // own form, and submitting it writes straight into Gifting's Gift
 // Application tab and burns the link so it can't be reused. ────────────────
 function renderFormGenTab() {
-  const approvedCreators = Object.values(known).filter(c => decisions[c.id] === "yes");
+  const approvedCreators = Object.values(known).filter(c => decisions[c.id] === "yes" && campaignMemberIds.has(c.id));
 
   if (!approvedCreators.length) {
     content.innerHTML = `
       <div class="empty-state">
-        No creators approved yet.<br>
-        Head to Sourcing and start voting "Y" — approved creators show up here.
+        No creators pulled into this campaign yet.<br>
+        <a href="campaign-master-list.html?campaign=${encodeURIComponent(campaignId)}">Go pull some in from the Master List &rarr;</a>
       </div>
     `;
     return;
@@ -1775,7 +1783,13 @@ async function generateOutreachCopy() {
   }
 }
 
-renderActiveTab();
+if (!campaign) {
+  document.getElementById("no-campaign").classList.remove("hidden");
+} else {
+  document.getElementById("src-tabs").classList.remove("hidden");
+  content.classList.remove("hidden");
+  renderActiveTab();
+}
 </script>
 </body>
 </html>
