@@ -98,12 +98,14 @@ function renderCampaignStepPageNav(campaignId, currentHref) {
   `;
 }
 
-// Jump straight to any other campaign's dashboard from anywhere — shown
-// in the global header whenever at least one campaign exists. Always
-// lands on that campaign's own dashboard (campaign.html), not the same
-// sub-step, since different pages shape their own campaign param
-// differently (?campaign= vs campaign.html's own ?id=).
+// Jump straight to a DIFFERENT campaign's dashboard — only shown once
+// you're already inside one (Home already IS the full campaign list, so
+// a redundant switcher there doesn't add anything). Always lands on that
+// campaign's own dashboard (campaign.html), not the same sub-step, since
+// different pages shape their own campaign param differently (?campaign=
+// vs campaign.html's own ?id=).
 function renderCampaignSwitcher(currentId) {
+  if (!currentId) return "";
   const campaigns = loadA8iCampaigns().slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   if (!campaigns.length) return "";
   return `
