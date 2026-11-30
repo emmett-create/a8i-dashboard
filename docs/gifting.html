@@ -8,20 +8,21 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<section class="hero" style="padding-bottom:40px">
+<section class="hero hero-small">
 <div id="header"></div>
-  <div class="hero-inner" style="padding-top:50px">
-    <div class="eyebrow">A8I &middot; 04</div>
+  <div class="hero-inner">
+    <div class="eyebrow" id="gift-eyebrow">Agency Eight</div>
     <h1>Gifting</h1>
   </div>
 </section>
 
-<section class="section src-section" style="padding-top:60px">
-  <div class="src-tabs" id="gift-tabs">
+<section class="section src-section">
+  <div class="src-tabs hidden" id="gift-tabs">
     <button class="src-tab active" data-tab="applications" type="button">Gift Application</button>
     <button class="src-tab" data-tab="bundles" type="button">Bundles <span class="mock-flag">Mockup</span></button>
   </div>
-  <div id="tab-body"></div>
+  <div id="tab-body" class="hidden"></div>
+  <div id="no-campaign" class="hidden"><div class="empty-state">This campaign may have been removed.<br><a href="process.html">Back to Campaigns &rarr;</a></div></div>
 </section>
 
 <div class="overlay hidden" id="ga-edit-overlay">
@@ -42,13 +43,19 @@
   </div>
 </div>
 
-<div id="page-nav"></div>
 <div id="footer"></div>
 <script src="common.js"></script>
 <script>
-document.getElementById("header").innerHTML = renderHeader({ onDark: true, back: "process.html" });
+const params = new URLSearchParams(window.location.search);
+const campaignId = params.get("campaign");
+const campaign = campaignId ? getA8iCampaign(campaignId) : null;
+
+document.getElementById("header").innerHTML = renderHeader({
+  onDark: true,
+  back: campaign ? `campaign.html?id=${encodeURIComponent(campaign.id)}` : "process.html",
+});
 document.getElementById("footer").innerHTML = renderFooter();
-document.getElementById("page-nav").innerHTML = renderPageNav("gifting");
+if (campaign) document.getElementById("gift-eyebrow").textContent = `Agency Eight · ${campaign.name}`;
 
 const KNOWN_KEY = "a8i_known_creators";
 const DECISIONS_KEY = "a8i_creator_decisions";
@@ -95,6 +102,7 @@ function ttCell(c, isDup) { return c.tt_handle ? platLink(c.tt_url, "@" + c.tt_h
 function cellOr(v) { return v ? escHtml(v) : `<span class="dim">—</span>`; }
 function fmtDate(ts) { return ts ? new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "—"; }
 
+const campaignMemberIds = new Set(campaignId ? (loadA8iCampaignMembers()[campaignId] || []) : []);
 const tabs = document.querySelectorAll(".src-tab");
 let activeTab = "applications";
 tabs.forEach(btn => {
@@ -128,7 +136,7 @@ try {
   defaultProduct = saved?.criteria?.product || "";
 } catch {}
 
-const approvedCreators = Object.values(known).filter(c => decisions[c.id] === "yes");
+const approvedCreators = Object.values(known).filter(c => decisions[c.id] === "yes" && campaignMemberIds.has(c.id));
 let seeded = false;
 approvedCreators.forEach((c, i) => {
   if (!giftData[c.id]) {
@@ -146,13 +154,13 @@ if (!approvedCreators.length) {
   document.getElementById("ga-summary").textContent = "";
   content.innerHTML = `
     <div class="empty-state">
-      No gift applications yet.<br>
-      <a href="sourcing.html">Approve some creators in Sourcing first &rarr;</a>
+      No creators pulled into this campaign yet.<br>
+      <a href="campaign-master-list.html?campaign=${encodeURIComponent(campaignId)}">Go pull some in from the Master List &rarr;</a>
     </div>
   `;
 } else {
   document.getElementById("ga-summary").textContent =
-    `${approvedCreators.length.toLocaleString()} approved creator${approvedCreators.length === 1 ? "" : "s"} from Sourcing, standing in for real gift-application submissions.`;
+    `${approvedCreators.length.toLocaleString()} creator${approvedCreators.length === 1 ? "" : "s"} in this campaign, standing in for real gift-application submissions.`;
 
   content.innerHTML = `
     <div class="src-toolbar">
@@ -384,8 +392,16 @@ const MOCK_CATALOG = [
   ]},
 ];
 
-function loadBundles() { try { return JSON.parse(localStorage.getItem(BUNDLES_KEY) || "null") || []; } catch { return []; } }
-function saveBundles(b) { localStorage.setItem(BUNDLES_KEY, JSON.stringify(b)); }
+// Keyed by campaign id — bundles are a per-campaign concept (see the intro
+// copy above), so each campaign gets its own set rather than sharing one
+// global list.
+function loadAllBundles() { try { return JSON.parse(localStorage.getItem(BUNDLES_KEY) || "{}"); } catch { return {}; } }
+function loadBundles() { return loadAllBundles()[campaignId] || []; }
+function saveBundles(b) {
+  const all = loadAllBundles();
+  all[campaignId] = b;
+  localStorage.setItem(BUNDLES_KEY, JSON.stringify(all));
+}
 
 // Stands in for calling Shopify's productVariants(query: "...") — a real
 // implementation sends this same search string straight to the Admin API
@@ -590,7 +606,13 @@ function renderBundleComponent(b, comp, i) {
   `;
 }
 
-renderActiveTab();
+if (!campaign) {
+  document.getElementById("no-campaign").classList.remove("hidden");
+} else {
+  document.getElementById("gift-tabs").classList.remove("hidden");
+  document.getElementById("tab-body").classList.remove("hidden");
+  renderActiveTab();
+}
 </script>
 </body>
 </html>

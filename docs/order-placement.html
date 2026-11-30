@@ -8,27 +8,45 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<section class="hero" style="padding-bottom:40px">
+<section class="hero hero-small">
 <div id="header"></div>
-  <div class="hero-inner" style="padding-top:50px">
-    <div class="eyebrow">A8I &middot; 05</div>
+  <div class="hero-inner">
+    <div class="eyebrow" id="op-eyebrow">Agency Eight</div>
     <h1>Order Placement</h1>
   </div>
 </section>
 
-<section class="section src-section" style="padding-top:60px">
-  <div class="src-label">Orders Queue</div>
-  <p class="review-summary" id="op-summary"></p>
-  <div id="content"></div>
+<section class="section src-section">
+  <div id="op-main" class="hidden">
+    <div class="src-label">Orders Queue</div>
+    <p class="review-summary" id="op-summary"></p>
+    <div id="content"></div>
+  </div>
+  <div id="no-campaign" class="hidden"><div class="empty-state">This campaign may have been removed.<br><a href="process.html">Back to Campaigns &rarr;</a></div></div>
 </section>
 
-<div id="page-nav"></div>
 <div id="footer"></div>
 <script src="common.js"></script>
 <script>
-document.getElementById("header").innerHTML = renderHeader({ onDark: true, back: "process.html" });
+const params = new URLSearchParams(window.location.search);
+const campaignId = params.get("campaign");
+const campaign = campaignId ? getA8iCampaign(campaignId) : null;
+
+document.getElementById("header").innerHTML = renderHeader({
+  onDark: true,
+  back: campaign ? `campaign.html?id=${encodeURIComponent(campaign.id)}` : "process.html",
+});
 document.getElementById("footer").innerHTML = renderFooter();
-document.getElementById("page-nav").innerHTML = renderPageNav("order-placement");
+if (campaign) document.getElementById("op-eyebrow").textContent = `Agency Eight · ${campaign.name}`;
+
+if (!campaign) {
+  document.getElementById("no-campaign").classList.remove("hidden");
+} else {
+  document.getElementById("op-main").classList.remove("hidden");
+  initOrderPlacement();
+}
+
+function initOrderPlacement() {
 
 const KNOWN_KEY = "a8i_known_creators";
 const ORDER_KEY = "a8i_order_placements";
@@ -52,21 +70,23 @@ function fmtDate(ts) { return ts ? new Date(ts).toLocaleDateString(undefined, { 
 
 const known = loadKnown();
 const content = document.getElementById("content");
+const campaignMemberIds = new Set(loadA8iCampaignMembers()[campaignId] || []);
 
 // Rows here come from the "Send to Order Placement" button on each Gifting
 // row — this page doesn't source its own creators, it's purely what's been
 // pushed over from Gifting once their info (shipping, product) is ready.
+// Scoped to creators pulled into THIS campaign, same as Outreach/Gifting.
 let orders = loadOrders();
 const orderRows = Object.entries(orders)
   .map(([id, o]) => ({ id, creator: known[id], ...o }))
-  .filter(r => r.creator);
+  .filter(r => r.creator && campaignMemberIds.has(r.id));
 
 if (!orderRows.length) {
   document.getElementById("op-summary").textContent = "";
   content.innerHTML = `
     <div class="empty-state">
-      No orders queued yet.<br>
-      <a href="gifting.html">Send a gift application over from Gifting first &rarr;</a>
+      No orders queued yet for this campaign.<br>
+      <a href="gifting.html?campaign=${encodeURIComponent(campaignId)}">Send a gift application over from Gifting first &rarr;</a>
     </div>
   `;
 } else {
@@ -214,6 +234,7 @@ if (!orderRows.length) {
 
   render();
 }
+} // end initOrderPlacement
 </script>
 </body>
 </html>

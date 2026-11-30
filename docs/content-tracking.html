@@ -8,18 +8,21 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<section class="hero" style="padding-bottom:40px">
+<section class="hero hero-small">
 <div id="header"></div>
-  <div class="hero-inner" style="padding-top:50px">
-    <div class="eyebrow">A8I &middot; 06</div>
+  <div class="hero-inner">
+    <div class="eyebrow" id="ct-eyebrow">Agency Eight</div>
     <h1>Content Tracking</h1>
   </div>
 </section>
 
-<section class="section src-section" style="padding-top:60px">
-  <div class="src-label">Posted Content</div>
-  <p class="review-summary" id="ct-summary"></p>
-  <div id="content"></div>
+<section class="section src-section">
+  <div id="ct-main" class="hidden">
+    <div class="src-label">Posted Content</div>
+    <p class="review-summary" id="ct-summary"></p>
+    <div id="content"></div>
+  </div>
+  <div id="no-campaign" class="hidden"><div class="empty-state">This campaign may have been removed.<br><a href="process.html">Back to Campaigns &rarr;</a></div></div>
 </section>
 
 <div class="overlay hidden" id="ct-edit-overlay">
@@ -50,20 +53,35 @@
   </div>
 </div>
 
-<div id="page-nav"></div>
 <div id="footer"></div>
 <script src="common.js"></script>
 <script>
-document.getElementById("header").innerHTML = renderHeader({ onDark: true, back: "process.html" });
+const params = new URLSearchParams(window.location.search);
+const campaignId = params.get("campaign");
+const campaign = campaignId ? getA8iCampaign(campaignId) : null;
+
+document.getElementById("header").innerHTML = renderHeader({
+  onDark: true,
+  back: campaign ? `campaign.html?id=${encodeURIComponent(campaign.id)}` : "process.html",
+});
 document.getElementById("footer").innerHTML = renderFooter();
-document.getElementById("page-nav").innerHTML = renderPageNav("content-tracking");
+if (campaign) document.getElementById("ct-eyebrow").textContent = `Agency Eight · ${campaign.name}`;
+
+if (!campaign) {
+  document.getElementById("no-campaign").classList.remove("hidden");
+} else {
+  document.getElementById("ct-main").classList.remove("hidden");
+  initContentTracking();
+}
+
+function initContentTracking() {
 
 function loadJSON(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback)); } catch { return fallback; } }
 function saveJSON(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
 
 const known = loadJSON("a8i_known_creators", {});
 const decisions = loadJSON("a8i_creator_decisions", {});
-const campaigns = loadJSON("a8i_campaigns", {});
+const campaignMemberIds = new Set(loadA8iCampaignMembers()[campaignId] || []);
 let posts = loadJSON("a8i_content_posts", []);
 
 // Manual log for now — this is the real data Reporting's numbers are built
@@ -71,7 +89,10 @@ let posts = loadJSON("a8i_content_posts", []);
 // Archive" or otherwise) replaces it with live post data.
 const POST_TYPES = ["IG Feed", "IG Reel", "IG Story", "TikTok", "TikTok Story"];
 
-const approvedCreators = Object.values(known).filter(c => decisions[c.id] === "yes");
+// Scoped to creators pulled into THIS campaign, same as Outreach/Gifting/
+// Order Placement — superseding the old flat per-creator campaign-name tag
+// this page used to filter by (a free-text string, not a real campaign).
+const approvedCreators = Object.values(known).filter(c => decisions[c.id] === "yes" && campaignMemberIds.has(c.id));
 const content = document.getElementById("content");
 
 function platLink(url, label) {
@@ -85,8 +106,8 @@ if (!approvedCreators.length) {
   document.getElementById("ct-summary").textContent = "";
   content.innerHTML = `
     <div class="empty-state">
-      No approved creators to log posts for yet.<br>
-      <a href="sourcing.html">Approve some creators in Sourcing first &rarr;</a>
+      No creators pulled into this campaign yet.<br>
+      <a href="campaign-master-list.html?campaign=${encodeURIComponent(campaignId)}">Go pull some in from the Master List &rarr;</a>
     </div>
   `;
 } else {
@@ -100,7 +121,6 @@ if (!approvedCreators.length) {
     <div class="src-toolbar">
       <input type="search" id="ct-search" placeholder="Search creator or handle…">
       <select id="ct-filter-client"><option value="">All clients</option></select>
-      <select id="ct-filter-campaign"><option value="">All campaigns</option></select>
       <select id="ct-filter-type">
         <option value="">All types</option>
         ${POST_TYPES.map(t => `<option value="${escHtml(t)}">${escHtml(t)}</option>`).join("")}
@@ -115,7 +135,6 @@ if (!approvedCreators.length) {
             <th class="sort" data-col="date">Date <span class="sort-icon"></span></th>
             <th class="sort" data-col="creator">Creator <span class="sort-icon"></span></th>
             <th class="no-sort">Client</th>
-            <th class="no-sort">Campaign</th>
             <th class="no-sort">Type</th>
             <th class="no-sort">Link</th>
             <th class="sort" data-col="likes">Likes <span class="sort-icon"></span></th>
@@ -135,23 +154,19 @@ if (!approvedCreators.length) {
   [...new Set(approvedCreators.map(c => c.client).filter(Boolean))].sort().forEach(v => {
     clientSel.insertAdjacentHTML("beforeend", `<option value="${escHtml(v)}">${escHtml(v)}</option>`);
   });
-  const campaignSel = document.getElementById("ct-filter-campaign");
-  [...new Set(Object.values(campaigns).filter(Boolean))].sort().forEach(v => {
-    campaignSel.insertAdjacentHTML("beforeend", `<option value="${escHtml(v)}">${escHtml(v)}</option>`);
-  });
 
   let sortCol = "date", sortDir = "desc";
 
   function render() {
     const q = document.getElementById("ct-search").value.trim().toLowerCase();
     const clientFilter = document.getElementById("ct-filter-client").value;
-    const campaignFilter = document.getElementById("ct-filter-campaign").value;
     const typeFilter = document.getElementById("ct-filter-type").value;
 
-    let rows = posts.map(p => ({ ...p, creatorObj: known[p.creatorId] })).filter(p => p.creatorObj);
+    let rows = posts
+      .filter(p => campaignMemberIds.has(p.creatorId))
+      .map(p => ({ ...p, creatorObj: known[p.creatorId] })).filter(p => p.creatorObj);
     rows = rows.filter(p => {
       if (clientFilter && p.creatorObj.client !== clientFilter) return false;
-      if (campaignFilter && campaigns[p.creatorId] !== campaignFilter) return false;
       if (typeFilter && p.type !== typeFilter) return false;
       if (q && !`${p.creatorObj.name} ${p.creatorObj.ig_handle || ""} ${p.creatorObj.tt_handle || ""}`.toLowerCase().includes(q)) return false;
       return true;
@@ -167,7 +182,8 @@ if (!approvedCreators.length) {
       return 0;
     });
 
-    document.getElementById("shown-count").textContent = `Showing ${rows.length.toLocaleString()} of ${posts.length.toLocaleString()} posts`;
+    const campaignPostTotal = posts.filter(p => campaignMemberIds.has(p.creatorId)).length;
+    document.getElementById("shown-count").textContent = `Showing ${rows.length.toLocaleString()} of ${campaignPostTotal.toLocaleString()} posts`;
 
     document.getElementById("ct-tbody").innerHTML = rows.length ? rows.map(p => {
       const c = p.creatorObj;
@@ -178,7 +194,6 @@ if (!approvedCreators.length) {
           <td class="dim">${fmtDate(p.date)}</td>
           <td class="name-cell">${escHtml(c.name)}</td>
           <td>${escHtml(c.client)}</td>
-          <td>${cellOr(campaigns[p.creatorId])}</td>
           <td>${escHtml(p.type)}</td>
           <td>${platLink(p.url || url, "View")}</td>
           <td class="num-cell">${fmtNum(p.likes)}</td>
@@ -189,7 +204,7 @@ if (!approvedCreators.length) {
           <td><button class="btn-icon ct-del-btn" type="button" title="Delete">&times;</button></td>
         </tr>
       `;
-    }).join("") : `<tr><td colspan="13" class="dim" style="text-align:center;padding:30px">No posts match these filters.</td></tr>`;
+    }).join("") : `<tr><td colspan="12" class="dim" style="text-align:center;padding:30px">No posts match these filters.</td></tr>`;
 
     document.querySelectorAll(".src-table th.sort .sort-icon").forEach(el => el.textContent = "");
     const activeTh = document.querySelector(`.src-table th[data-col="${sortCol}"] .sort-icon`);
@@ -217,7 +232,7 @@ if (!approvedCreators.length) {
       render();
     });
   });
-  ["ct-search", "ct-filter-client", "ct-filter-campaign", "ct-filter-type"].forEach(id => {
+  ["ct-search", "ct-filter-client", "ct-filter-type"].forEach(id => {
     document.getElementById(id).addEventListener("input", render);
   });
 
@@ -273,6 +288,7 @@ if (!approvedCreators.length) {
 
   render();
 }
+} // end initContentTracking
 </script>
 </body>
 </html>

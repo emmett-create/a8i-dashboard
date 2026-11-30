@@ -8,51 +8,69 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<section class="hero" style="padding-bottom:40px">
+<section class="hero hero-small">
 <div id="header"></div>
-  <div class="hero-inner" style="padding-top:50px">
-    <div class="eyebrow">A8I &middot; 07</div>
+  <div class="hero-inner">
+    <div class="eyebrow" id="rp-eyebrow">Agency Eight</div>
     <h1>Reporting</h1>
   </div>
 </section>
 
-<section class="section src-section" style="padding-top:60px">
-  <div class="src-label">Pipeline Overview</div>
-  <p class="review-summary" id="rp-summary"></p>
-  <div id="content"></div>
+<section class="section src-section">
+  <div id="rp-main" class="hidden">
+    <div class="src-label">Pipeline Overview</div>
+    <p class="review-summary" id="rp-summary"></p>
+    <div id="content"></div>
+  </div>
+  <div id="no-campaign" class="hidden"><div class="empty-state">This campaign may have been removed.<br><a href="process.html">Back to Campaigns &rarr;</a></div></div>
 </section>
 
 <div id="chart-tooltip"></div>
-<div id="page-nav"></div>
 <div id="footer"></div>
 <script src="common.js"></script>
 <script>
-document.getElementById("header").innerHTML = renderHeader({ onDark: true, back: "process.html" });
+const params = new URLSearchParams(window.location.search);
+const campaignId = params.get("campaign");
+const campaign = campaignId ? getA8iCampaign(campaignId) : null;
+
+document.getElementById("header").innerHTML = renderHeader({
+  onDark: true,
+  back: campaign ? `campaign.html?id=${encodeURIComponent(campaign.id)}` : "process.html",
+});
 document.getElementById("footer").innerHTML = renderFooter();
-document.getElementById("page-nav").innerHTML = renderPageNav("reporting");
+if (campaign) document.getElementById("rp-eyebrow").textContent = `Agency Eight · ${campaign.name}`;
+
+if (!campaign) {
+  document.getElementById("no-campaign").classList.remove("hidden");
+} else {
+  document.getElementById("rp-main").classList.remove("hidden");
+  initReporting();
+}
+
+function initReporting() {
 
 function loadJSON(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback)); } catch { return fallback; } }
 
 const known = loadJSON("a8i_known_creators", {});
 const decisions = loadJSON("a8i_creator_decisions", {});
-const giftData = loadJSON("a8i_gift_applications", {});
 const tracking = loadJSON("a8i_tracking_status", {});
-const campaigns = loadJSON("a8i_campaigns", {});
 const orders = loadJSON("a8i_order_placements", {});
 const posts = loadJSON("a8i_content_posts", []);
+const campaignMemberIds = new Set(loadA8iCampaignMembers()[campaignId] || []);
 
 const POST_TYPES = ["IG Feed", "IG Reel", "IG Story", "TikTok", "TikTok Story"];
 const TYPE_COLORS = { "IG Reel": "#4F8FEA", "IG Feed": "#7C5CFC", "IG Story": "#34B27B", "TikTok": "#F5A524", "TikTok Story": "#E4572E" };
 
-const approvedCreators = Object.values(known).filter(c => decisions[c.id] === "yes");
+// Scoped to creators pulled into THIS campaign, same as every other step.
+const approvedCreators = Object.values(known).filter(c => decisions[c.id] === "yes" && campaignMemberIds.has(c.id));
 const content = document.getElementById("content");
 
 if (!approvedCreators.length) {
   document.getElementById("rp-summary").textContent = "";
   content.innerHTML = `
     <div class="empty-state">
-      Nothing to report on yet.<br>
-      <a href="sourcing.html">Approve some creators in Sourcing first &rarr;</a>
+      No creators pulled into this campaign yet.<br>
+      <a href="campaign-master-list.html?campaign=${encodeURIComponent(campaignId)}">Go pull some in from the Master List &rarr;</a>
     </div>
   `;
 } else {
@@ -61,10 +79,6 @@ if (!approvedCreators.length) {
 
   content.innerHTML = `
     <div class="report-toolbar">
-      <div class="report-fld">
-        <label>Campaign</label>
-        <select id="rp-campaign"><option value="">All Campaigns</option></select>
-      </div>
       <div class="report-fld"><label>From</label><input type="date" id="rp-from"></div>
       <div class="report-fld"><label>To</label><input type="date" id="rp-to"></div>
       <button class="btn btn-solid" type="button" id="rp-refresh" style="padding:11px 22px">Refresh</button>
@@ -72,11 +86,6 @@ if (!approvedCreators.length) {
     </div>
     <div id="rp-body"></div>
   `;
-
-  const campaignSel = document.getElementById("rp-campaign");
-  [...new Set(approvedCreators.map(c => campaigns[c.id]).filter(Boolean))].sort().forEach(v => {
-    campaignSel.insertAdjacentHTML("beforeend", `<option value="${escHtml(v)}">${escHtml(v)}</option>`);
-  });
 
   // ── Date helpers — posts store a "YYYY-MM-DD" string, tracking/orders
   // store an epoch-ms timestamp (the moment a status was last changed,
@@ -181,11 +190,10 @@ if (!approvedCreators.length) {
   }
 
   function render() {
-    const campaignFilter = campaignSel.value;
     const fromVal = document.getElementById("rp-from").value;
     const toVal = document.getElementById("rp-to").value;
 
-    const creatorsInScope = approvedCreators.filter(c => !campaignFilter || campaigns[c.id] === campaignFilter);
+    const creatorsInScope = approvedCreators;
     const scopeIds = new Set(creatorsInScope.map(c => c.id));
 
     // Every dated thing we know about, in scope — used both to filter and
@@ -355,10 +363,10 @@ if (!approvedCreators.length) {
     document.getElementById("rp-to").value = "";
     render();
   });
-  campaignSel.addEventListener("change", render);
 
   render();
 }
+} // end initReporting
 </script>
 </body>
 </html>
