@@ -15,7 +15,6 @@
     <h1>Outreach</h1>
   </div>
 </section>
-<div id="campaign-step-nav"></div>
 <div id="page-nav"></div>
 
 <section class="section src-section" style="padding-top:60px">
@@ -72,8 +71,8 @@ document.getElementById("header").innerHTML = renderHeader({
   onDark: true,
   back: campaign ? `campaign.html?id=${encodeURIComponent(campaign.id)}` : "process.html",
   campaignId: campaignId,
+  currentStepHref: "outreach.html",
 });
-document.getElementById("campaign-step-nav").innerHTML = renderCampaignStepNav(campaignId, "outreach.html");
 document.getElementById("page-nav").innerHTML = renderCampaignStepPageNav(campaignId, "outreach.html");
 document.getElementById("footer").innerHTML = renderFooter();
 if (campaign) document.getElementById("oc-eyebrow").textContent = `Agency Eight · ${campaign.name}`;

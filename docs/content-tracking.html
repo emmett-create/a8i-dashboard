@@ -15,7 +15,6 @@
     <h1>Content Tracking</h1>
   </div>
 </section>
-<div id="campaign-step-nav"></div>
 <div id="page-nav"></div>
 
 <section class="section src-section">
@@ -66,8 +65,8 @@ document.getElementById("header").innerHTML = renderHeader({
   onDark: true,
   back: campaign ? `campaign.html?id=${encodeURIComponent(campaign.id)}` : "process.html",
   campaignId: campaignId,
+  currentStepHref: "content-tracking.html",
 });
-document.getElementById("campaign-step-nav").innerHTML = renderCampaignStepNav(campaignId, "content-tracking.html");
 document.getElementById("page-nav").innerHTML = renderCampaignStepPageNav(campaignId, "content-tracking.html");
 document.getElementById("footer").innerHTML = renderFooter();
 if (campaign) document.getElementById("ct-eyebrow").textContent = `Agency Eight · ${campaign.name}`;

@@ -16,7 +16,6 @@
     <p class="sub" id="cml-sub"></p>
   </div>
 </section>
-<div id="campaign-step-nav"></div>
 <div id="page-nav"></div>
 
 <section class="section src-section">
@@ -34,8 +33,8 @@ document.getElementById("header").innerHTML = renderHeader({
   onDark: true,
   back: cmlCampaign ? `campaign.html?id=${encodeURIComponent(cmlCampaign.id)}` : "process.html",
   campaignId: cmlCampaignId,
+  currentStepHref: "campaign-master-list.html",
 });
-document.getElementById("campaign-step-nav").innerHTML = renderCampaignStepNav(cmlCampaignId, "campaign-master-list.html");
 document.getElementById("page-nav").innerHTML = renderCampaignStepPageNav(cmlCampaignId, "campaign-master-list.html");
 document.getElementById("footer").innerHTML = renderFooter();
 

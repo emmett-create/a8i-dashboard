@@ -68,12 +68,16 @@ const A8I_STEP_NAV = [
   { href: "content-tracking.html",     title: "Content Tracking" },
   { href: "reporting.html",            title: "Reporting" },
 ];
-function renderCampaignStepNav(campaignId, currentHref) {
+// Rendered straight into the header's nav row (see renderHeader) rather
+// than a separate bar below the hero — bolder than the secondary links
+// (Home / Full Master List / Agency Eight) so it reads as the primary nav,
+// and it's part of the fixed header so it stays visible while scrolled.
+function a8iStepLinksHtml(campaignId, currentHref) {
   if (!campaignId) return "";
   return `
-    <nav class="campaign-step-nav">
-      ${A8I_STEP_NAV.map(s => `<a href="${s.href}?campaign=${encodeURIComponent(campaignId)}" class="${s.href === currentHref ? "active" : ""}">${escHtml(s.title)}</a>`).join("")}
-    </nav>
+    <span class="header-step-nav">
+      ${A8I_STEP_NAV.map(s => `<a class="step-link${s.href === currentHref ? " active" : ""}" href="${s.href}?campaign=${encodeURIComponent(campaignId)}">${escHtml(s.title)}</a>`).join("")}
+    </span>
   `;
 }
 
@@ -187,7 +191,7 @@ function renderRowList(rows) {
   `).join("") + `</div>`;
 }
 
-function renderHeader({ onDark = true, back = null, campaignId = null } = {}) {
+function renderHeader({ onDark = true, back = null, campaignId = null, currentStepHref = null } = {}) {
   // Fixed-position header is inserted after this returns, so the listener
   // has to wait a frame before the element actually exists in the DOM.
   requestAnimationFrame(() => {
@@ -212,6 +216,7 @@ function renderHeader({ onDark = true, back = null, campaignId = null } = {}) {
         : `<a class="brand-mark" href="process.html"><img class="logo-mark" src="assets/symbol-horizontal-red.png" alt="Agency Eight"><span class="mark">AGENCY&nbsp;EIGHT &middot; A8I</span></a>`
       }
       <nav class="header-nav">
+        ${a8iStepLinksHtml(campaignId, currentStepHref)}
         <a href="process.html">Home</a>
         <a href="sourcing.html">Full Master List</a>
         ${renderCampaignSwitcher(campaignId)}
