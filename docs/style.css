@@ -91,7 +91,7 @@ a { color: inherit; text-decoration: none; }
    above — they stayed white (inherited from .on-dark) even once the
    header went solid, making them invisible against it. */
 .site-header.on-dark.past-hero .client-switch-btn,
-.site-header.on-dark.past-hero .campaign-switch-select { color: var(--red); }
+.site-header.on-dark.past-hero .campaign-switch-btn { color: var(--red); }
 
 /* ── Gradient hero (reused on hub + area pages) ────────────────────── */
 .hero {
@@ -308,7 +308,7 @@ a.btn[aria-disabled="true"] { opacity: .4; pointer-events: none; cursor: not-all
 .brief-item.uploading { opacity: .55; }
 
 /* ── Sourcing review table ──────────────────────────────────────────── */
-.src-section { max-width: 1680px; padding-left: 28px; padding-right: 28px; }
+.src-section { max-width: 1680px; padding-left: 28px; padding-right: 28px; padding-top: 60px; }
 .src-tabs { display: flex; gap: 8px; margin-bottom: 28px; border-bottom: 1px solid var(--line); }
 .src-tab {
   font-family: var(--display); font-size: 13px; font-weight: 700; letter-spacing: .03em;
@@ -856,16 +856,29 @@ html, body { height: 100%; }
 .header-nav a.step-link.active { background: var(--red); color: var(--white) !important; }
 
 /* ── Campaign switcher (global header) ──────────────────────────────────── */
-.campaign-switch-select {
-  font-family: var(--display); font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase;
-  background: none; border: 1.5px solid currentColor; color: inherit; border-radius: 999px; padding: 7px 26px 7px 14px;
-  cursor: pointer; max-width: 160px; text-overflow: ellipsis;
-  appearance: none; -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23CA0100' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 12px center;
+/* Custom-built dropdown (button + positioned panel) instead of a plain
+   <select> — a native select's open-state option list is rendered by the
+   OS, not the page, so it can't be made to match the site's look. */
+.campaign-switch { position: relative; }
+.campaign-switch-btn { max-width: 160px; }
+.campaign-switch-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 200; min-width: 200px;
+  background: var(--white); border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0,0,0,.14);
+  padding: 8px 0; text-align: left;
 }
-.campaign-switch-select option { color: var(--black); background: var(--white); text-transform: none; }
-.campaign-switch-select:hover { opacity: .8; }
+.campaign-switch-panel.hidden { display: none; }
+.campaign-switch-label {
+  font-family: var(--display); font-size: 9.5px; font-weight: 700; letter-spacing: .05em;
+  text-transform: uppercase; color: var(--dim); padding: 6px 16px 8px;
+}
+.campaign-switch-item {
+  display: flex; align-items: center; gap: 8px; padding: 9px 16px;
+  font-family: var(--display); font-size: 13.5px; font-weight: 600; color: var(--black);
+  text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.campaign-switch-item:hover { background: var(--ivory); }
+.campaign-switch-item.active { color: var(--red); }
+.campaign-switch-item .check { width: 14px; flex-shrink: 0; color: var(--red); font-size: 11px; }
 
 /* ── Client switcher (global header) ──────────────────────────────────── */
 .client-switch-btn {

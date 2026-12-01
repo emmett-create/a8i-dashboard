@@ -108,19 +108,33 @@ function renderCampaignSwitcher(currentId) {
   if (!currentId) return "";
   const campaigns = loadA8iCampaigns().slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   if (!campaigns.length) return "";
+  const current = campaigns.find(c => c.id === currentId);
   return `
-    <select class="campaign-switch-select" id="campaign-switch-select">
-      <option value="" ${!currentId ? "selected" : ""} disabled>Switch Campaign</option>
-      ${campaigns.map(c => `<option value="${escHtml(c.id)}" ${c.id === currentId ? "selected" : ""}>${escHtml(c.name)}</option>`).join("")}
-    </select>
+    <div class="campaign-switch" id="campaign-switch">
+      <button class="client-switch-btn campaign-switch-btn" id="campaign-switch-btn" type="button">${escHtml(current ? current.name : "Switch Campaign")} <span class="caret">&#9662;</span></button>
+      <div class="campaign-switch-panel hidden" id="campaign-switch-panel">
+        <div class="campaign-switch-label">Switch Campaign</div>
+        ${campaigns.map(c => `
+          <a class="campaign-switch-item${c.id === currentId ? " active" : ""}" href="campaign.html?id=${encodeURIComponent(c.id)}">
+            <span class="check">${c.id === currentId ? "&#10003;" : ""}</span>${escHtml(c.name)}
+          </a>
+        `).join("")}
+      </div>
+    </div>
   `;
 }
 function wireCampaignSwitcher() {
-  const sel = document.getElementById("campaign-switch-select");
-  if (!sel || sel.dataset.wired) return;
-  sel.dataset.wired = "1";
-  sel.addEventListener("change", () => {
-    if (sel.value) window.location.href = `campaign.html?id=${encodeURIComponent(sel.value)}`;
+  const wrap = document.getElementById("campaign-switch");
+  const btn = document.getElementById("campaign-switch-btn");
+  const panel = document.getElementById("campaign-switch-panel");
+  if (!wrap || !btn || !panel || wrap.dataset.wired) return;
+  wrap.dataset.wired = "1";
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    panel.classList.toggle("hidden");
+  });
+  document.addEventListener("click", (e) => {
+    if (!wrap.contains(e.target)) panel.classList.add("hidden");
   });
 }
 
