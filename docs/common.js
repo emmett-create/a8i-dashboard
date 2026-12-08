@@ -64,6 +64,15 @@ function createA8iCampaign({ name, description, outreachGoal, giftGoal, startDat
 
 function getA8iCampaign(id) { return loadA8iCampaigns().find(c => c.id === id) || null; }
 
+function updateA8iCampaign(id, patch) {
+  const list = loadA8iCampaigns();
+  const idx = list.findIndex(c => c.id === id);
+  if (idx === -1) return null;
+  list[idx] = { ...list[idx], ...patch };
+  saveA8iCampaigns(list);
+  return list[idx];
+}
+
 function a8iCampaignStatus(c) {
   const today = new Date().toISOString().slice(0, 10);
   if (c.endDate && c.endDate < today) return "completed";

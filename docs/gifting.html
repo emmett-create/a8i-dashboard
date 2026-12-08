@@ -86,6 +86,48 @@ const ORDER_KEY = "a8i_order_placements";
 function loadOrders() { try { return JSON.parse(localStorage.getItem(ORDER_KEY) || "{}"); } catch { return {}; } }
 function saveOrders(o) { localStorage.setItem(ORDER_KEY, JSON.stringify(o)); }
 
+// ── Cleaning Gift App (2026-12-08 call: "the cleaning gift app thing from
+// Caro's system") — ported from her seeding system's real review-queue
+// logic (a8-seeding-system/seeding/orders.py's recompute_order), scoped to
+// what a8i's current data model actually supports today. Her system also
+// flags country/approved-countries and Shopify-bundle-choice problems — a8i
+// has no country field or real (non-mock) bundle selection yet, so those
+// two are deliberately left out rather than faked.
+const FLAG_LABELS = {
+  no_email: "No email",
+  address: "Incomplete address",
+  duplicate: "Duplicate application",
+  multi_campaign: "In more than one campaign",
+};
+function computeFlags(c, g, emailCounts) {
+  const flags = [];
+  if (!g.email || !/@/.test(g.email)) flags.push("no_email");
+  // Heuristic stand-in for Caro's real address-validity check (she has a
+  // dedicated geo util) — just "does this look like street/city-state/zip
+  // at all," not real address verification.
+  if (!g.shipping || g.shipping.split(",").map(s => s.trim()).filter(Boolean).length < 3) flags.push("address");
+  const email = (g.email || "").trim().toLowerCase();
+  if (email && emailCounts[email] > 1) flags.push("duplicate");
+  // Stand-in for her previous_campaign flag: a8i's gift-application data
+  // isn't scoped per-campaign yet (GIFT_KEY is one flat object keyed only
+  // by creator id, shared across every campaign a creator is in) — so the
+  // real "already gifted in a DIFFERENT campaign, with its own order
+  // status" check isn't possible to replicate faithfully yet. This instead
+  // flags creators who are simply in more than one a8i campaign at all, as
+  // a cheaper but honest proxy worth a human glance.
+  const membershipCount = Object.values(loadA8iCampaignMembers()).filter(ids => ids.includes(c.id)).length;
+  if (membershipCount > 1) flags.push("multi_campaign");
+  return flags;
+}
+
+// ── Needs Guide (same call, same system — her "guides" email is the
+// campaign's content/posting brief link, sent once a product has actually
+// shipped). Ported condition: order placed (or further), brief link set
+// for the campaign, not already sent, has an email on file.
+function needsGuide(g) {
+  return g.status && g.status !== "Not placed" && !!g.email && /@/.test(g.email) && !g.guideSentAt;
+}
+
 // First stage red, last stage green, everything between amber; a stage
 // flagged as a negative/closed outcome is muted gray instead.
 function stageColorClass(stages, value, negatives = []) {
@@ -167,6 +209,10 @@ if (!approvedCreators.length) {
     `${approvedCreators.length.toLocaleString()} creator${approvedCreators.length === 1 ? "" : "s"} in this campaign, standing in for real gift-application submissions.`;
 
   content.innerHTML = `
+    <div class="field" style="max-width:480px;margin-bottom:14px">
+      <label>Content Brief URL <span style="font-weight:400;color:var(--dim)">(what the "Guide" email/DM points to)</span></label>
+      <input type="text" id="ga-brief-url" placeholder="https://..." value="${escHtml(campaign?.contentBriefUrl || "")}">
+    </div>
     <div class="src-toolbar">
       <input type="search" id="ga-search" placeholder="Search name or handle…">
       <select id="ga-filter-client"><option value="">All clients</option></select>
@@ -175,13 +221,17 @@ if (!approvedCreators.length) {
         ${STATUS_OPTIONS.map(s => `<option value="${escHtml(s)}">${escHtml(s)}</option>`).join("")}
       </select>
       <select id="ga-filter-product"><option value="">All products</option></select>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);white-space:nowrap"><input type="checkbox" id="ga-filter-flagged"> Needs review only</label>
+      <button class="btn btn-outline" type="button" id="ga-send-guides" style="padding:8px 16px;font-size:11px;margin-left:auto">Send Guides</button>
     </div>
     <p class="src-shown-count" id="shown-count"></p>
+    <p class="dim" id="ga-guide-status" style="margin:-4px 0 10px"></p>
     <div class="src-table-wrap">
       <table class="src-table gift-table">
         <thead>
           <tr>
             <th class="no-sort"></th>
+            <th class="no-sort">Flags</th>
             <th class="sort" data-col="submittedAt">Date <span class="sort-icon"></span></th>
             <th class="sort" data-col="name">First Name <span class="sort-icon"></span></th>
             <th class="no-sort">Last Name</th>
@@ -192,6 +242,7 @@ if (!approvedCreators.length) {
             <th class="no-sort">Shipping Address</th>
             <th class="no-sort">Product</th>
             <th class="no-sort">Status</th>
+            <th class="no-sort">Guide</th>
             <th class="no-sort">Send to Place?</th>
           </tr>
         </thead>
@@ -199,6 +250,10 @@ if (!approvedCreators.length) {
       </table>
     </div>
   `;
+
+  document.getElementById("ga-brief-url").addEventListener("change", (e) => {
+    if (campaign) updateA8iCampaign(campaign.id, { contentBriefUrl: e.target.value.trim() });
+  });
 
   const clientSel = document.getElementById("ga-filter-client");
   [...new Set(approvedCreators.map(c => c.client).filter(Boolean))].sort().forEach(v => {
@@ -216,12 +271,23 @@ if (!approvedCreators.length) {
     const clientFilter = document.getElementById("ga-filter-client").value;
     const statusFilter = document.getElementById("ga-filter-status").value;
     const productFilter = document.getElementById("ga-filter-product").value;
+    const flaggedOnly = document.getElementById("ga-filter-flagged").checked;
+
+    // Needs review (flags) + needs guide, same email-count basis every
+    // application needs regardless of the current filters — a dupe or an
+    // eligible guide elsewhere in the list is still worth knowing about.
+    const emailCounts = {};
+    approvedCreators.forEach(c => {
+      const email = ((giftData[c.id] || {}).email || "").trim().toLowerCase();
+      if (email) emailCounts[email] = (emailCounts[email] || 0) + 1;
+    });
 
     let rows = approvedCreators.filter(c => {
       const g = giftData[c.id] || {};
       if (clientFilter && c.client !== clientFilter) return false;
       if (statusFilter && g.status !== statusFilter) return false;
       if (productFilter && g.product !== productFilter) return false;
+      if (flaggedOnly && !computeFlags(c, g, emailCounts).length) return false;
       const [gfbFirst, gfbLast] = splitName(c.name);
       const gfn = g.firstName || gfbFirst, gln = g.lastName || gfbLast;
       if (q && !`${c.name} ${gfn} ${gln} ${c.ig_handle || ""} ${c.tt_handle || ""}`.toLowerCase().includes(q)) return false;
@@ -262,9 +328,19 @@ if (!approvedCreators.length) {
       const [fbFirst, fbLast] = splitName(c.name);
       const firstName = g.firstName || fbFirst;
       const lastName  = g.lastName  || fbLast;
+      const flags = computeFlags(c, g, emailCounts);
+      const flagsCell = flags.length
+        ? `<span class="status-pip stage-red" title="${escHtml(flags.map(f => FLAG_LABELS[f]).join(", "))}">${flags.length} flag${flags.length > 1 ? "s" : ""}</span>`
+        : `<span class="dim">—</span>`;
+      const guideCell = g.guideSentAt
+        ? `<span class="status-pip stage-green" title="${escHtml(new Date(g.guideSentAt).toLocaleString())}">Sent ${fmtDate(g.guideSentAt)}</span>`
+        : needsGuide(g)
+          ? `<span class="status-pip stage-amber">Needs guide</span>`
+          : `<span class="dim">—</span>`;
       return `
         <tr data-id="${escHtml(c.id)}">
           <td><button class="btn-icon ga-edit-btn" type="button" title="Edit email, shipping, product, notes">&#9998;</button></td>
+          <td>${flagsCell}</td>
           <td class="dim">${fmtDate(g.submittedAt)}</td>
           <td class="name-cell">${cellOr(firstName)}</td>
           <td class="name-cell">${cellOr(lastName)}</td>
@@ -275,10 +351,11 @@ if (!approvedCreators.length) {
           <td>${cellOr(g.shipping)}</td>
           <td>${cellOr(g.product)}</td>
           <td><select class="status-select ga-status-sel ${stageColorClass(STATUS_OPTIONS, g.status)}" data-id="${escHtml(c.id)}">${STATUS_OPTIONS.map(s => `<option value="${escHtml(s)}"${s === g.status ? " selected" : ""}>${escHtml(s)}</option>`).join("")}</select></td>
+          <td>${guideCell}</td>
           <td><button class="btn-icon ga-send-order-btn" type="button" data-id="${escHtml(c.id)}" title="${alreadySent ? "Already sent — click to resend the latest details" : "Send to Order Placement"}">${alreadySent ? "&#10003;" : "&rarr;"}</button></td>
         </tr>
       `;
-    }).join("") : `<tr><td colspan="12" class="dim" style="text-align:center;padding:30px">No applications match these filters.</td></tr>`;
+    }).join("") : `<tr><td colspan="14" class="dim" style="text-align:center;padding:30px">No applications match these filters.</td></tr>`;
 
     document.querySelectorAll(".src-table th.sort .sort-icon").forEach(el => el.textContent = "");
     const activeTh = document.querySelector(`.src-table th[data-col="${sortCol}"] .sort-icon`);
@@ -320,8 +397,26 @@ if (!approvedCreators.length) {
       render();
     });
   });
-  ["ga-search", "ga-filter-client", "ga-filter-status", "ga-filter-product"].forEach(id => {
+  ["ga-search", "ga-filter-client", "ga-filter-status", "ga-filter-product", "ga-filter-flagged"].forEach(id => {
     document.getElementById(id).addEventListener("input", render);
+  });
+
+  document.getElementById("ga-send-guides").addEventListener("click", () => {
+    const statusEl = document.getElementById("ga-guide-status");
+    if (!campaign || !campaign.contentBriefUrl) {
+      statusEl.textContent = "Set a Content Brief URL above before sending guides.";
+      return;
+    }
+    const eligible = approvedCreators.filter(c => needsGuide(giftData[c.id] || {}));
+    if (!eligible.length) {
+      statusEl.textContent = "No one currently needs a guide.";
+      return;
+    }
+    const now = Date.now();
+    eligible.forEach(c => { giftData[c.id] = { ...(giftData[c.id] || {}), guideSentAt: now }; });
+    saveGiftData(giftData);
+    statusEl.textContent = `Sent ${eligible.length} guide${eligible.length > 1 ? "s" : ""}, linking to ${campaign.contentBriefUrl}.`;
+    render();
   });
 
   render();
