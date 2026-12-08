@@ -815,6 +815,13 @@ html, body { height: 100%; }
 .campaign-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 340px));
   justify-content: center; gap: 0; background: var(--red); border: 1px solid rgba(255,255,255,.18);
+  /* Without an explicit width, this grid is a flex item of
+     .campaign-home-section (display:flex; justify-content:center) with no
+     definite containing-block width to size auto-fit's columns against —
+     browsers fall back to shrink-wrapping it down to a single column
+     regardless of how much room is actually available, which is why the
+     cards were stacking vertically instead of filling a row. */
+  width: 100%;
 }
 
 .campaign-card-create {
