@@ -33,6 +33,12 @@ document.getElementById("footer").innerHTML = renderFooter();
 const DECISIONS_KEY = "a8i_creator_decisions";
 const KNOWN_KEY = "a8i_known_creators";
 const CAMPAIGNS_KEY = "a8i_campaigns";
+// Same backend Onboarding's own /api/match call uses — reused here so the
+// Review Queue can be expanded with more specs/ideas after the fact
+// (2026-12-08: "an option to inquire with the sourcing bot after a list is
+// built... in order to expand the list") instead of only ever being
+// describable once, on Onboarding, before a database result exists.
+const API_BASE = "https://a8i-dashboard.onrender.com";
 
 function loadDecisions() { try { return JSON.parse(localStorage.getItem(DECISIONS_KEY) || "{}"); } catch { return {}; } }
 function saveDecisions(d) { localStorage.setItem(DECISIONS_KEY, JSON.stringify(d)); }
@@ -211,6 +217,18 @@ function renderReviewTab() {
     <div class="src-label">Review Queue</div>
     <p class="review-summary">Based on: <em>"${escHtml(criteria.description || "(no description given)")}"</em> &middot;
       ${matchSummary.matched.toLocaleString()} confident match${matchSummary.matched === 1 ? "" : "es"}, ${matchSummary.partial.toLocaleString()} partial, out of ${matchSummary.total.toLocaleString()} test creators.</p>
+    <div class="assist-panel" style="margin-bottom:22px">
+      <div class="assist-head">
+        <div class="dot">A</div>
+        <div><strong>Expand this list</strong><span>Add more specs or new creator ideas — this adds to the Review Queue, it doesn't replace it</span></div>
+      </div>
+      <p class="assist-prompt">Anything new you want pulled in — another vertical, a looser follower range, a type of creator you just thought of. Gets added to your original description and re-run against the database.</p>
+      <div class="assist-input-row">
+        <input type="text" id="expand-input" placeholder="e.g. also include more Gen Z creators, or add some skincare-focused accounts">
+        <button class="assist-send" type="button" id="expand-send">Search</button>
+      </div>
+      <p class="assist-reply hidden" id="expand-reply"></p>
+    </div>
     <div class="review-tally" id="tally"></div>
     ${tableShell({
       toolbar: `
@@ -250,6 +268,65 @@ function renderReviewTab() {
       extraClass: "review-table",
     })}
   `;
+
+  const expandInput = document.getElementById("expand-input");
+  const expandReply = document.getElementById("expand-reply");
+  const expandBtn = document.getElementById("expand-send");
+  expandBtn.addEventListener("click", async () => {
+    const addition = expandInput.value.trim();
+    if (!addition) return;
+    expandBtn.disabled = true;
+    expandReply.textContent = "Searching the database for more…";
+    expandReply.classList.remove("hidden");
+    try {
+      const newDescription = criteria.description ? `${criteria.description}, ${addition}` : addition;
+      const res = await fetch(`${API_BASE}/api/match`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...criteria, description: newDescription }),
+      });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const data = await res.json();
+
+      // Dedup against what's already in THIS Review Queue, not against the
+      // whole raw API response — the matcher re-scans the full pool every
+      // time, so most of what comes back will already be here. Existing
+      // rows keep their original bucket/vote context untouched; only
+      // genuinely new ids get appended.
+      const existingIds = new Set(allCreators.map(c => c.id));
+      const newMatched = (data.matched_creators || []).filter(c => !existingIds.has(c.id));
+      const newPartial = (data.partial_creators || []).filter(c => !existingIds.has(c.id));
+
+      criteria.description = newDescription;
+      matchSummary.matched_creators = [...(matchSummary.matched_creators || []), ...newMatched];
+      matchSummary.partial_creators = [...(matchSummary.partial_creators || []), ...newPartial];
+      matchSummary.matched = matchSummary.matched_creators.length;
+      matchSummary.partial = matchSummary.partial_creators.length;
+      matchSummary.total = data.total;
+
+      [...newMatched, ...newPartial].forEach(c => { known[c.id] = c; });
+      saveKnown(known);
+      localStorage.setItem("a8i_match_result", JSON.stringify({ criteria, data: matchSummary, savedAt: Date.now() }));
+
+      const addedCount = newMatched.length + newPartial.length;
+      const message = addedCount
+        ? `Added ${addedCount.toLocaleString()} new creator${addedCount === 1 ? "" : "s"} to the queue (${newMatched.length.toLocaleString()} confident, ${newPartial.length.toLocaleString()} partial) — they show up as pending below.`
+        : "No new creators found beyond what's already in this list.";
+      // renderReviewTab() below rebuilds this whole tab's markup from
+      // scratch (including a fresh, hidden #expand-reply) — set the message
+      // on the NEW element after re-rendering, not the one about to be torn
+      // down, or it'd never actually be visible.
+      renderReviewTab();
+      document.getElementById("expand-input").value = "";
+      const newReply = document.getElementById("expand-reply");
+      newReply.textContent = message;
+      newReply.classList.remove("hidden");
+    } catch (e) {
+      expandReply.textContent = `Couldn't reach the database (${e.message}). It may still be waking up — try again in a moment.`;
+      expandBtn.disabled = false;
+    }
+  });
+  expandInput.addEventListener("keydown", e => { if (e.key === "Enter") expandBtn.click(); });
 
   const clientSel = document.getElementById("src-filter-client");
   [...new Set(allCreators.map(c => c.client).filter(Boolean))].sort().forEach(v => {
