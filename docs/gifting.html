@@ -64,11 +64,18 @@ if (campaign) document.getElementById("gift-eyebrow").textContent = `Agency Eigh
 const KNOWN_KEY = "a8i_known_creators";
 const DECISIONS_KEY = "a8i_creator_decisions";
 const GIFT_KEY = "a8i_gift_applications";
+// Same key Outreach's Tracking tab uses — written here too (2026-12-08:
+// "I want the status to be updated automatically") so sending a guide
+// automatically nudges that creator's Posting stage forward, instead of
+// someone having to separately remember to flip it in another tab.
+const TRACKING_KEY = "a8i_tracking_status";
 
 function loadKnown() { try { return JSON.parse(localStorage.getItem(KNOWN_KEY) || "{}"); } catch { return {}; } }
 function loadDecisions() { try { return JSON.parse(localStorage.getItem(DECISIONS_KEY) || "{}"); } catch { return {}; } }
 function loadGiftData() { try { return JSON.parse(localStorage.getItem(GIFT_KEY) || "{}"); } catch { return {}; } }
 function saveGiftData(d) { localStorage.setItem(GIFT_KEY, JSON.stringify(d)); }
+function loadTracking() { try { return JSON.parse(localStorage.getItem(TRACKING_KEY) || "{}"); } catch { return {}; } }
+function saveTracking(t) { localStorage.setItem(TRACKING_KEY, JSON.stringify(t)); }
 
 // Approved creators only have one "name" field from Sourcing — Gift
 // Application needs it split for its First/Last Name columns. A real form
@@ -415,6 +422,20 @@ if (!approvedCreators.length) {
     const now = Date.now();
     eligible.forEach(c => { giftData[c.id] = { ...(giftData[c.id] || {}), guideSentAt: now }; });
     saveGiftData(giftData);
+
+    // Auto-nudge Outreach's Posting stage forward so "content is now owed"
+    // is visible there without someone having to separately remember to set
+    // it — only ever moves it off "Not started"/unset, never backs over
+    // further-along manual progress (e.g. already marked Posted/Live).
+    const tracking = loadTracking();
+    eligible.forEach(c => {
+      const posting = (tracking[c.id] || {}).posting;
+      if (!posting || posting === "Not started") {
+        tracking[c.id] = { ...(tracking[c.id] || {}), posting: "Content due", updatedAt: now };
+      }
+    });
+    saveTracking(tracking);
+
     statusEl.textContent = `Sent ${eligible.length} guide${eligible.length > 1 ? "s" : ""}, linking to ${campaign.contentBriefUrl}.`;
     render();
   });

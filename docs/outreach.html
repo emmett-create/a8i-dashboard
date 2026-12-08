@@ -81,6 +81,12 @@ const KNOWN_KEY = "a8i_known_creators";
 const DECISIONS_KEY = "a8i_creator_decisions";
 const TRACKING_KEY = "a8i_tracking_status";
 const TOKENS_KEY = "a8i_form_tokens";
+// Same key Gifting's own Gift Application tab uses (GIFT_KEY there) — read
+// here too (2026-12-08: "I want the status to be updated automatically")
+// so Tracking's Gifting column always reflects the one real order status
+// instead of maintaining its own separate, independently-editable copy
+// that could silently drift out of sync with it.
+const GIFT_KEY = "a8i_gift_applications";
 // Mirrors gift-form.html's EDIT_WINDOW_MS — keep these in sync.
 const FORM_EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -90,6 +96,7 @@ function loadTracking() { try { return JSON.parse(localStorage.getItem(TRACKING_
 function saveTracking(t) { localStorage.setItem(TRACKING_KEY, JSON.stringify(t)); }
 function loadTokens() { try { return JSON.parse(localStorage.getItem(TOKENS_KEY) || "{}"); } catch { return {}; } }
 function saveTokens(t) { localStorage.setItem(TOKENS_KEY, JSON.stringify(t)); }
+function loadGiftData() { try { return JSON.parse(localStorage.getItem(GIFT_KEY) || "{}"); } catch { return {}; } }
 
 // Outreach steps map directly onto the 11 generated messages (msg: the
 // number Outreach Copy tags each message with) rather than generic stages,
@@ -108,7 +115,9 @@ const OUTREACH_STEPS = [
   { label: "Confirmed", msg: 10 },
 ];
 const OUTREACH_STEP_LABELS = OUTREACH_STEPS.map(s => s.label);
-const GIFTING_STAGES = ["Not started", "Order placed", "Shipped", "Delivered"];
+// Same labels as Gifting's own STATUS_OPTIONS (gifting.html) — this tab no
+// longer keeps its own separate "gifting" status; see GIFT_KEY above.
+const GIFT_STATUS_OPTIONS = ["Not placed", "Order placed", "Delivered"];
 const POSTING_STAGES = ["Not started", "Content due", "Posted", "Live"];
 
 function stageColorClass(stages, value, negatives = []) {
@@ -165,26 +174,43 @@ function renderActiveTab() {
   else renderCopyTab();
 }
 
-// ── Initial Outreach / Follow-up #1 batch sending — ported from Caroline's
-// Merit seeding system (the real backend A8I is modeled on). Each send is
-// simulated (no email provider connected yet) rather than routed through
-// Mailmeteor — picking people and hitting Send just marks them sent and
-// personalizes their message from Outreach Copy. Eligibility rules and
-// undo are the same idea, adapted to A8I's single flat creator list rather
-// than Merit's cross-campaign checks.
+// ── Initial Outreach / Follow-up #1 / Follow-up to Post batch sending —
+// ported from Caroline's Merit seeding system (the real backend A8I is
+// modeled on). Each send is simulated (no email provider connected yet)
+// rather than routed through Mailmeteor — picking people and hitting Send
+// just marks them sent and personalizes their message from Outreach Copy.
+// Eligibility rules and undo are the same idea, adapted to A8I's single
+// flat creator list rather than Merit's cross-campaign checks.
+//
+// Default timing (2026-12-08, Emmett's own numbers): Follow-up #1 fires 3
+// days after initial outreach with no response; the guide goes out
+// immediately once an order is placed (see gifting.html's needsGuide — no
+// delay, it's not a "days later" rule); Follow-up to Post fires 10 days
+// after the guide is sent.
 const FOLLOWUP_DELAY_DAYS = 3; // matches Merit's own default "Follow-up days"
+const FOLLOWUP_TO_POST_DELAY_DAYS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Adapted from Merit's rules (has an email, not do-not-contact, not emailed
 // elsewhere recently, not already gifted) — the "emailed elsewhere recently"
 // cooldown collapses to just "outreach stage unset" here, since A8I tracks
 // one flat creator list rather than multiple campaigns a creator could be
-// in at once.
-function isEligibleInitial(t) {
+// in at once. `g` is this creator's Gift Application record (Gifting's own
+// GIFT_KEY data) — the one real order status, not a second copy of it.
+function isEligibleInitial(t, g) {
   if (!t.email) return false;
   if (t.doNotContact) return false;
   if (t.outreach && t.outreach !== "Not started") return false;
-  if (t.gifting && t.gifting !== "Not started") return false;
+  if (g.status && g.status !== "Not placed") return false;
+  return true;
+}
+function isEligibleFollowupToPost(t, g) {
+  if (!t.email) return false;
+  if (t.doNotContact) return false;
+  if (!g.guideSentAt) return false;
+  if (Date.now() - g.guideSentAt < FOLLOWUP_TO_POST_DELAY_DAYS * DAY_MS) return false;
+  if (t.posting === "Posted" || t.posting === "Live") return false;
+  if (t.followupPostSentAt) return false;
   return true;
 }
 function isEligibleFollowup(t) {
@@ -200,9 +226,15 @@ let lastBatch = null; // { kind, ids, prev: {id: {...tracking snapshot before th
 
 function openOutreachBatchModal(kind, approvedCreators) {
   const isInitial = kind === "initial";
-  const title = isInitial ? "Initial Outreach" : "Follow-up #1";
-  const msgNum = isInitial ? 1 : 2;
+  const isFollowupPost = kind === "followup_post";
+  const title = isInitial ? "Initial Outreach" : isFollowupPost ? "Follow-up to Post" : "Follow-up #1";
+  const msgNum = isInitial ? 1 : isFollowupPost ? 11 : 2;
   const msgTemplate = loadOutreachMessages()[msgNum] || "";
+  const eligibilityNote = isInitial
+    ? "has an email, not Do Not Contact, not already gifted"
+    : isFollowupPost
+      ? `has an email, not Do Not Contact, a guide was sent at least ${FOLLOWUP_TO_POST_DELAY_DAYS} days ago, not already posted`
+      : `has an email, not Do Not Contact, not already gifted, sent the initial email at least ${FOLLOWUP_DELAY_DAYS} days ago`;
   const verticalOptions = [...new Set(approvedCreators.map(c => c.vertical).filter(Boolean))].sort();
   const genderOptions = [...new Set(approvedCreators.map(c => c.gender).filter(Boolean))].sort();
 
@@ -225,7 +257,7 @@ function openOutreachBatchModal(kind, approvedCreators) {
   overlay.innerHTML = `
     <div class="modal-card" style="max-width:640px;max-height:85vh;overflow-y:auto">
       <h3>${escHtml(title)}</h3>
-      <p>Eligibility: has an email, not Do Not Contact, not already gifted${isInitial ? "" : `, sent the initial email at least ${FOLLOWUP_DELAY_DAYS} days ago`}. Each email below is message #${msgNum} from Outreach Copy, personalized with that creator's name.</p>
+      <p>Eligibility: ${eligibilityNote}. Each email below is message #${msgNum} from Outreach Copy, personalized with that creator's name.</p>
       ${!msgTemplate ? `<p style="color:var(--amber);font-size:12.5px;margin-bottom:14px">No Outreach Copy generated yet for message #${msgNum} — generate it on the Outreach Copy tab first, or edit copy for all below before sending.</p>` : ""}
       <div class="field">
         <div class="field-row field-row-3" style="margin-bottom:0">
@@ -258,9 +290,12 @@ function openOutreachBatchModal(kind, approvedCreators) {
     const vertical = document.getElementById("batch-filter-vertical").value;
     const gender = document.getElementById("batch-filter-gender").value;
     const loc = document.getElementById("batch-filter-location").value.trim().toLowerCase();
+    const giftData = loadGiftData();
     eligible = approvedCreators.filter(c => {
       const t = tracking[c.id] || {};
-      if (!(isInitial ? isEligibleInitial(t) : isEligibleFollowup(t))) return false;
+      const g = giftData[c.id] || {};
+      const isEligible = isInitial ? isEligibleInitial(t, g) : isFollowupPost ? isEligibleFollowupToPost(t, g) : isEligibleFollowup(t);
+      if (!isEligible) return false;
       if (vertical && c.vertical !== vertical) return false;
       if (gender && c.gender !== gender) return false;
       if (loc && !(c.location || "").toLowerCase().includes(loc)) return false;
@@ -388,11 +423,20 @@ function openOutreachBatchModal(kind, approvedCreators) {
     const batch = eligible.filter(c => selected.has(c.id));
     if (!batch.length) { close(); return; }
     const prev = {};
-    const newStage = isInitial ? "Initial Email Sent" : "Email Follow-up #1";
-    const tsField = isInitial ? "outreachSentAt" : "followupSentAt";
+    // Follow-up to Post is a reminder nudge, not an outreach-pipeline stage
+    // transition (by the time it fires, `outreach` is already long past
+    // "Initial Email Sent" — likely "Confirmed") — it only stamps its own
+    // timestamp so it won't re-fire, and never touches `outreach`.
+    const newStage = isInitial ? "Initial Email Sent" : isFollowupPost ? null : "Email Follow-up #1";
+    const tsField = isInitial ? "outreachSentAt" : isFollowupPost ? "followupPostSentAt" : "followupSentAt";
     batch.forEach(c => {
       prev[c.id] = { ...(tracking[c.id] || {}) };
-      tracking[c.id] = { ...(tracking[c.id] || {}), outreach: newStage, [tsField]: Date.now(), updatedAt: Date.now() };
+      tracking[c.id] = {
+        ...(tracking[c.id] || {}),
+        ...(newStage ? { outreach: newStage } : {}),
+        [tsField]: Date.now(),
+        updatedAt: Date.now(),
+      };
     });
     saveTracking(tracking);
     lastBatch = { kind, ids: batch.map(c => c.id), prev };
@@ -422,7 +466,8 @@ function openOutreachBatchModal(kind, approvedCreators) {
 
     close();
     const realNote = realSentCount ? ` (${realSentCount} actually delivered via Gmail — check the Inbox tab)` : "";
-    showUndoBanner(`${batch.length} email${batch.length === 1 ? "" : "s"} "sent"${realNote} — marked "${newStage}".`);
+    const stageNote = newStage ? ` — marked "${newStage}"` : "";
+    showUndoBanner(`${batch.length} email${batch.length === 1 ? "" : "s"} "sent"${realNote}${stageNote}.`);
     renderTrackingTab();
   });
 }
@@ -468,6 +513,7 @@ function renderTrackingTab() {
       <select id="track-filter-client"><option value="">All clients</option></select>
       <button class="btn btn-outline" type="button" id="btn-initial-outreach" style="padding:8px 16px;font-size:11px;margin-left:auto">Initial Outreach</button>
       <button class="btn btn-outline" type="button" id="btn-followup-outreach" style="padding:8px 16px;font-size:11px">Follow-up &#35;1</button>
+      <button class="btn btn-outline" type="button" id="btn-followup-post" style="padding:8px 16px;font-size:11px">Follow-up to Post</button>
       <button class="btn btn-outline" type="button" id="btn-export-mailmerge-csv" style="padding:8px 16px;font-size:11px" title="Name, email, handles, and each creator's Form Generator link — ready for a Mailmeteor mail merge">Export CSV</button>
     </div>
     <p class="src-shown-count" id="shown-count"></p>
@@ -500,6 +546,7 @@ function renderTrackingTab() {
 
   document.getElementById("btn-initial-outreach").addEventListener("click", () => openOutreachBatchModal("initial", approvedCreators));
   document.getElementById("btn-followup-outreach").addEventListener("click", () => openOutreachBatchModal("followup", approvedCreators));
+  document.getElementById("btn-followup-post").addEventListener("click", () => openOutreachBatchModal("followup_post", approvedCreators));
 
   function csvCell(v) {
     const s = (v == null ? "" : String(v));
@@ -553,9 +600,12 @@ function renderTrackingTab() {
     document.getElementById("shown-count").textContent = `Showing ${rows.length.toLocaleString()} of ${approvedCreators.length.toLocaleString()} approved`;
 
     const outreachMessages = loadOutreachMessages();
+    const giftData = loadGiftData();
 
     document.getElementById("track-tbody").innerHTML = rows.length ? rows.map(c => {
       const t = tracking[c.id] || {};
+      const g = giftData[c.id] || {};
+      const giftStatus = g.status || "Not placed";
       const step = OUTREACH_STEPS.find(s => s.label === t.outreach) || OUTREACH_STEPS[0];
       const hasCopy = step.msg && outreachMessages[step.msg];
       return `
@@ -572,7 +622,7 @@ function renderTrackingTab() {
               <button class="btn-icon track-copy-btn" type="button" data-msg="${step.msg || ""}" ${hasCopy ? "" : "disabled"} title="${hasCopy ? "Copy this message, with the creator's name filled in" : "Generate Outreach Copy first, or this step has no message"}">&#128203;</button>
             </div>
           </td>
-          <td><select class="status-select ${stageColorClass(GIFTING_STAGES, t.gifting)}" data-field="gifting">${statusOptions(GIFTING_STAGES, t.gifting)}</select></td>
+          <td><span class="status-pip ${stageColorClass(GIFT_STATUS_OPTIONS, giftStatus)}" title="Set on the Gifting page's Gift Application tab">${escHtml(giftStatus)}</span></td>
           <td><select class="status-select ${stageColorClass(POSTING_STAGES, t.posting)}" data-field="posting">${statusOptions(POSTING_STAGES, t.posting)}</select></td>
           <td style="text-align:center"><input type="checkbox" class="dnc-chk" data-id="${escHtml(c.id)}" ${t.doNotContact ? "checked" : ""} title="Do Not Contact — excluded from Initial Outreach and Follow-up batches"></td>
           <td class="updated-cell">${fmtUpdated(t.updatedAt)}</td>
@@ -602,7 +652,7 @@ function renderTrackingTab() {
         const field = sel.dataset.field;
         tracking[id] = { ...(tracking[id] || {}), [field]: sel.value, updatedAt: Date.now() };
         saveTracking(tracking);
-        const stages = field === "outreach" ? OUTREACH_STEP_LABELS : field === "gifting" ? GIFTING_STAGES : POSTING_STAGES;
+        const stages = field === "outreach" ? OUTREACH_STEP_LABELS : POSTING_STAGES;
         const negatives = field === "outreach" ? ["Declined"] : [];
         sel.className = `status-select ${stageColorClass(stages, sel.value, negatives)}`;
         if (field === "outreach") render();
