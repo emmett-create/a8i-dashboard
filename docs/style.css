@@ -807,36 +807,28 @@ html, body { height: 100%; }
 .inbox-reply-input:focus { border-color: var(--red); outline: none; }
 
 /* ── Campaigns hub (home page) ──────────────────────────────────────────
-   Same red-box / white-border treatment as the per-campaign dashboard's
-   .card-grid + .area-card tiles (Outreach, Master List, Gifting, etc —
-   see campaign.html), just with auto-fit sizing so it still centers
-   gracefully with any number of campaigns. */
+   Flat red cards sitting directly adjacent, no border lines between them —
+   a plain flex row (not a grid) so cards sit flush next to each other and
+   wrap only once the row genuinely runs out of width, instead of a grid
+   that can pick a column count leaving empty cells/gaps when the card
+   count doesn't divide evenly. */
 .campaign-home-section { display: flex; align-items: center; justify-content: center; }
-.campaign-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 340px));
-  justify-content: center; gap: 0; background: var(--red); border: 1px solid rgba(255,255,255,.18);
-  /* Without an explicit width, this grid is a flex item of
-     .campaign-home-section (display:flex; justify-content:center) with no
-     definite containing-block width to size auto-fit's columns against —
-     browsers fall back to shrink-wrapping it down to a single column
-     regardless of how much room is actually available, which is why the
-     cards were stacking vertically instead of filling a row. */
-  width: 100%;
-}
+.campaign-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; width: 100%; }
 
 .campaign-card-create {
-  border: 1px solid rgba(255,255,255,.18); display: flex; flex-direction: column; align-items: center;
+  background: var(--red); flex: 0 1 340px; min-width: 300px;
+  display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 10px; min-height: 220px; color: rgba(255,255,255,.72); font-weight: 600;
-  font-size: 13px; cursor: pointer; transition: background .15s ease, color .15s ease;
+  font-size: 13px; cursor: pointer; transition: filter .15s ease, color .15s ease;
 }
 .campaign-card-create .plus { font-size: 30px; color: var(--white); line-height: 1; }
-.campaign-card-create:hover { background: rgba(255,255,255,.06); color: var(--white); }
+.campaign-card-create:hover { filter: brightness(1.12); color: var(--white); }
 
 .campaign-card {
-  background: transparent; color: var(--white); border: 1px solid rgba(255,255,255,.18); padding: 26px;
-  display: flex; flex-direction: column; gap: 14px; cursor: pointer; transition: background .15s ease;
+  background: var(--red); color: var(--white); padding: 26px; flex: 0 1 340px; min-width: 300px;
+  display: flex; flex-direction: column; gap: 14px; cursor: pointer; transition: filter .15s ease;
 }
-.campaign-card:hover { background: rgba(255,255,255,.06); }
+.campaign-card:hover { filter: brightness(1.12); }
 .campaign-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .campaign-card-head h3 { font-size: 19px; font-weight: 700; text-transform: uppercase; line-height: 1.15; }
 .campaign-card-desc { font-size: 12.5px; color: rgba(255,255,255,.72); margin-top: -8px; }
