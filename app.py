@@ -310,12 +310,34 @@ async def match(criteria: dict):
 _briefs_by_session: dict = {}
 
 @app.post("/api/upload_briefs")
-async def upload_briefs(session_id: str = Form(...), files: list[UploadFile] = File(...)):
+async def upload_briefs(session_id: str = Form(...), files: list[UploadFile] = File(...), texts: str = Form("[]")):
+    # `texts`: JSON array of client-extracted PDF text, same order as
+    # `files` (pdf.js already runs in the browser on Onboarding either way
+    # to feed the sourcing-criteria assist — this just keeps that same text
+    # here too). Stored alongside each entry so any OTHER a8i page (e.g.
+    # Outreach Copy) can read it straight back via GET /api/briefs instead
+    # of asking the client to upload the same brand deck a second time
+    # (2026-12-08: "they should only have to upload that stuff once since
+    # it can just remember what was uploaded").
+    try:
+        text_list = json.loads(texts)
+        if not isinstance(text_list, list):
+            text_list = []
+    except Exception:
+        text_list = []
+
     stored = _briefs_by_session.setdefault(session_id, [])
     added = []
-    for f in files:
+    for i, f in enumerate(files):
         content = await f.read()
-        entry = {"id": str(uuid.uuid4()), "filename": f.filename, "size": len(content), "content_type": f.content_type}
+        raw_text = text_list[i] if i < len(text_list) else ""
+        entry = {
+            "id": str(uuid.uuid4()),
+            "filename": f.filename,
+            "size": len(content),
+            "content_type": f.content_type,
+            "text": (raw_text or "")[:20000],
+        }
         stored.append(entry)
         added.append(entry)
     return {"added": added, "total_for_session": len(stored)}

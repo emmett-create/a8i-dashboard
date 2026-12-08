@@ -442,16 +442,20 @@ fileInput.addEventListener("change", async () => {
   const placeholders = files.map(f => renderBriefRow({ filename: f.name, size: f.size }, true));
   placeholders.forEach(p => briefList.appendChild(p));
 
-  // Extract text client-side — independent of the upload itself, so a slow
-  // or failed upload doesn't block having the content available to analyze.
-  files.forEach(f => {
-    window.extractPdfText(f)
-      .then(text => uploadedFileTexts.push({ filename: f.name, text }))
-      .catch(() => uploadedFileTexts.push({ filename: f.name, text: "" })); // scanned/image-only PDFs yield no text — handled as "nothing extracted", not a crash
-  });
+  // Extract text client-side, then upload WITH that text attached — it now
+  // rides along in the same /api/upload_briefs call (see app.py) so any
+  // other a8i page (e.g. Outreach Copy) can read it straight back via GET
+  // /api/briefs instead of asking the client to upload the same brand deck
+  // a second time (2026-12-08: "they should only have to upload that stuff
+  // once since it can just remember what was uploaded").
+  const texts = await Promise.all(files.map(f =>
+    window.extractPdfText(f).catch(() => "") // scanned/image-only PDFs yield no text — handled as "nothing extracted", not a crash
+  ));
+  files.forEach((f, i) => uploadedFileTexts.push({ filename: f.name, text: texts[i] }));
 
   const form = new FormData();
   form.append("session_id", SESSION_ID);
+  form.append("texts", JSON.stringify(texts));
   files.forEach(f => form.append("files", f));
 
   try {
@@ -539,7 +543,15 @@ async function detectBranding(file) {
     const res = await fetch(`${API_BASE}/api/briefs?session_id=${encodeURIComponent(SESSION_ID)}`);
     if (!res.ok) return;
     const data = await res.json();
-    data.files.forEach(entry => briefList.appendChild(renderBriefRow(entry, false)));
+    data.files.forEach(entry => {
+      briefList.appendChild(renderBriefRow(entry, false));
+      // Restores the assist's ability to read these materials on a return
+      // visit too, not just right after uploading them — this was quietly
+      // missing before (text only ever lived in this page's own in-memory
+      // array, never persisted), so a reload used to silently drop already-
+      // uploaded materials out of "Describe your ideal creator"'s analysis.
+      if (entry.text) uploadedFileTexts.push({ filename: entry.filename, text: entry.text });
+    });
   } catch { /* backend may still be waking up — not critical on load */ }
 })();
 </script>

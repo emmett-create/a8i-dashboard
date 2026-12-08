@@ -1452,6 +1452,14 @@ Agency Eight
 
 Use [PLACEHOLDER] format for any values not found in the provided materials.`;
 
+// Same per-browser session id + backend Onboarding's brand-materials
+// upload already uses — reused here so a brand deck only ever has to be
+// uploaded once (2026-12-08: "they should only have to upload that stuff
+// once since it can just remember what was uploaded"), not re-uploaded
+// separately on this tab.
+const BRIEFS_API = "https://a8i-dashboard.onrender.com";
+const SESSION_ID = getSessionId();
+
 let copyFiles = [];
 
 // Generated copy used to vanish on every tab switch / reload — nothing
@@ -1638,6 +1646,7 @@ function renderCopyTab() {
       <div class="form-block" style="padding-top:0">
         <div class="field">
           <label>Brand materials <span style="font-weight:400;color:var(--dim)">(optional — decks, guidelines, briefs)</span></label>
+          <div class="hint" style="margin-bottom:8px">Anything already uploaded in Onboarding shows up here automatically — only add new files below if you have more to attach.</div>
           <label class="upload-zone" for="copy-upload">
             <div class="icon">&#8679;</div>
             <div><strong>Click to upload</strong> or drag files here</div>
@@ -1674,25 +1683,58 @@ function renderCopyTab() {
   copyFiles = [];
   const upload = document.getElementById("copy-upload");
   const fileList = document.getElementById("copy-file-list");
-  upload.addEventListener("change", () => {
-    [...upload.files].forEach(f => {
-      const entry = { name: f.name, file: f, uploading: true };
-      copyFiles.push(entry);
+
+  // Single shared source of truth with Onboarding's own brand-materials
+  // upload — same session id, same backend store (app.py's
+  // _briefs_by_session). Pulling this list fresh on every visit to this
+  // tab is what makes "upload once, it's remembered everywhere" actually
+  // true, instead of this tab keeping its own separate, upload-only copy.
+  async function loadSharedBriefs() {
+    try {
+      const res = await fetch(`${BRIEFS_API}/api/briefs?session_id=${encodeURIComponent(SESSION_ID)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      copyFiles = data.files.map(entry => ({ id: entry.id, name: entry.filename, text: entry.text || "", shared: true }));
       renderFileList();
-      window.extractPdfText(f).then(text => { entry.text = text; entry.uploading = false; renderFileList(); })
-        .catch(() => { entry.text = ""; entry.uploading = false; entry.error = true; renderFileList(); });
-    });
+    } catch { /* backend may still be waking up — not critical, manual upload below still works once it's up */ }
+  }
+  loadSharedBriefs();
+
+  upload.addEventListener("change", async () => {
+    const files = [...upload.files];
+    upload.value = "";
+    if (!files.length) return;
+
+    const placeholders = files.map(f => ({ name: f.name, uploading: true }));
+    copyFiles.push(...placeholders);
+    renderFileList();
+
+    const texts = await Promise.all(files.map(f => window.extractPdfText(f).catch(() => "")));
+    const form = new FormData();
+    form.append("session_id", SESSION_ID);
+    form.append("texts", JSON.stringify(texts));
+    files.forEach(f => form.append("files", f));
+
+    try {
+      const res = await fetch(`${BRIEFS_API}/api/upload_briefs`, { method: "POST", body: form });
+      if (!res.ok) throw new Error(`Upload failed (${res.status})`);
+      await loadSharedBriefs(); // re-pull the authoritative list — replaces the placeholders above with the real, now-shared entries
+    } catch (e) {
+      placeholders.forEach(p => { p.uploading = false; p.error = true; });
+      renderFileList();
+    }
   });
+
   function renderFileList() {
-    fileList.innerHTML = copyFiles.map((e, i) => `
+    fileList.innerHTML = copyFiles.map(e => `
       <div class="brief-item ${e.uploading ? "uploading" : ""}">
-        <span class="name">${escHtml(e.name)}${e.uploading ? " — reading…" : e.error ? " — couldn't read" : ""}</span>
-        <button class="remove" type="button" data-i="${i}">&times;</button>
+        <span class="name">${escHtml(e.name)}${e.uploading ? " — reading…" : e.error ? " — couldn't read" : e.shared ? ` <span style="color:var(--dim);font-weight:400">— from Onboarding</span>` : ""}</span>
+        ${e.shared ? `<button class="remove" type="button" data-id="${e.id}" title="Remove for this session">&times;</button>` : ""}
       </div>
     `).join("");
-    fileList.querySelectorAll(".remove").forEach(btn => btn.addEventListener("click", () => {
-      copyFiles.splice(+btn.dataset.i, 1);
-      renderFileList();
+    fileList.querySelectorAll(".remove").forEach(btn => btn.addEventListener("click", async () => {
+      try { await fetch(`${BRIEFS_API}/api/briefs/${SESSION_ID}/${btn.dataset.id}`, { method: "DELETE" }); } catch { /* best-effort */ }
+      await loadSharedBriefs();
     }));
   }
 
