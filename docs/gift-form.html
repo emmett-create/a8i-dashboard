@@ -10,8 +10,9 @@
 <body class="form-page-body">
 <div class="form-page-wrap">
   <div class="form-page-card">
-    <img class="form-page-mark" src="assets/symbol-horizontal-red.png" alt="Agency Eight">
+    <img class="form-page-mark" id="form-page-mark" src="assets/symbol-horizontal-red.png" alt="Agency Eight">
     <div id="form-root"></div>
+    <p class="form-page-powered-by" id="form-page-powered-by" style="display:none;margin-top:28px;font-size:11px;color:var(--dim)">Powered by <a href="https://agency-eight.com" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Agency Eight</a></p>
   </div>
 </div>
 <script src="common.js"></script>
@@ -55,6 +56,23 @@ if (!token || !entry) {
   const [creatorId, tokenData] = entry;
   const creator = loadKnown()[creatorId] || {};
   const withinEditWindow = tokenData.firstSubmittedAt && (Date.now() - tokenData.firstSubmittedAt < EDIT_WINDOW_MS);
+
+  // Client branding (2026-12-08 call) — swap Agency Eight's own mark for the
+  // client's logo and tint the form's accent color when that client has one
+  // configured (see CLIENT_BRANDING in common.js). A branded client's form
+  // always gets the "Powered by Agency Eight" footer so it's clear this is
+  // still an Agency Eight-run program; the unbranded default (Agency Eight's
+  // own mark) never shows that line, same as today.
+  const branding = getClientBranding(creator.client || A8I_CLIENT_NAME);
+  if (branding.logo) {
+    const markEl = document.getElementById("form-page-mark");
+    markEl.src = branding.logo;
+    markEl.alt = creator.client || A8I_CLIENT_NAME;
+    document.getElementById("form-page-powered-by").style.display = "block";
+  }
+  if (branding.color) {
+    document.documentElement.style.setProperty("--red", branding.color);
+  }
 
   if (tokenData.usedAt && !withinEditWindow) {
     root.innerHTML = `

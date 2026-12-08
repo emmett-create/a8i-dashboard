@@ -15,6 +15,25 @@ const A8I_CAMPAIGNS_KEY = "a8i_campaigns_v2";
 const A8I_CAMPAIGN_MEMBERS_KEY = "a8i_campaign_members"; // { campaignId: [creatorId, ...] }
 const A8I_CLIENT_NAME = "Demo Brand"; // stand-in until real client accounts/login exist
 
+// Client-facing form branding (2026-12-08 call: "is there a way to make that
+// form be in the client's branding?" / "probably if they add it, which is
+// pretty easy"). Plain config for now, same stand-in approach as
+// A8I_CLIENT_NAME above — a real client gets branded simply by adding an
+// entry here (logo path + accent color), no code change beyond that, until
+// there's an actual per-client settings UI to upload these through. Any
+// client with no entry (or an entry missing a field) falls back to Agency
+// Eight's own default look for that field.
+const CLIENT_BRANDING = {
+  // "Demo Brand" deliberately has no overrides — the gift form shows Agency
+  // Eight's own branding by default, exactly like today, until a real
+  // client's logo/color is added below.
+};
+
+function getClientBranding(clientName) {
+  const b = CLIENT_BRANDING[clientName] || {};
+  return { logo: b.logo || null, color: b.color || null };
+}
+
 function loadA8iCampaigns() {
   try { return JSON.parse(localStorage.getItem(A8I_CAMPAIGNS_KEY) || "[]"); } catch { return []; }
 }
