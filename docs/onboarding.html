@@ -22,6 +22,11 @@
     <div class="form-block">
       <div class="form-block-label">Program Basics</div>
       <div class="field">
+        <label for="f-brand-name">Brand / company name</label>
+        <input type="text" id="f-brand-name" placeholder="e.g. Moon Juice">
+        <div class="hint">Used to key this client's own data — Master List, gift app, branding — throughout A8I.</div>
+      </div>
+      <div class="field">
         <label>What are your goals &amp; KPIs for this program?</label>
         <div class="checkbox-group" id="f-goals">
           <label><input type="checkbox" value="Brand awareness"> Brand awareness</label>
@@ -93,6 +98,12 @@
         </label>
         <input type="file" id="f-upload" accept="application/pdf" multiple style="display:none">
         <div id="brief-list" class="brief-list"></div>
+        <p class="hint" id="brand-detect-status" style="margin-top:10px"></p>
+        <div id="brand-detect-preview" class="hidden" style="margin-top:10px;display:flex;align-items:center;gap:12px">
+          <img id="brand-detect-logo" style="max-height:44px;max-width:140px;object-fit:contain;border:1px solid var(--border,#e5e5e5);border-radius:4px;padding:4px">
+          <span id="brand-detect-swatch" style="display:inline-block;width:20px;height:20px;border-radius:4px;border:1px solid var(--border,#e5e5e5)"></span>
+          <span id="brand-detect-color-label" style="font-size:12.5px;color:var(--dim)"></span>
+        </div>
       </div>
     </div>
 
@@ -135,6 +146,29 @@ window.extractPdfText = async function extractPdfText(file) {
     text += content.items.map(it => it.str).join(" ") + "\n";
   }
   return text;
+};
+
+// Renders the first `maxPages` pages of a brand deck to plain JPEG data
+// URLs — this is what lets Claude actually SEE the deck (for logo/color
+// detection below) rather than just read its text. Capped at 3 pages by
+// the caller: a cover page almost always carries the cleanest standalone
+// logo + the deck's dominant palette, and keeping the vision call to a few
+// images keeps it fast and cheap.
+window.renderPdfPageImages = async function renderPdfPageImages(file, maxPages) {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const n = Math.min(pdf.numPages, maxPages);
+  const images = [];
+  for (let i = 1; i <= n; i++) {
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale: 1.2 });
+    const canvas = document.createElement("canvas");
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+    images.push(canvas.toDataURL("image/jpeg", 0.85));
+  }
+  return images;
 };
 </script>
 
@@ -221,6 +255,33 @@ async function callAnthropic(systemPrompt, userMessage, apiKey) {
       max_tokens: 800,
       system: systemPrompt,
       messages: [{ role: "user", content: userMessage }],
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || `Anthropic request failed (${res.status})`);
+  }
+  const data = await res.json();
+  return data.content[0].text;
+}
+
+// Same direct-browser call as callAnthropic, but with real image content
+// blocks instead of a plain string — this is the actual "look at the deck"
+// step the text-only call above can't do.
+async function callAnthropicVision(systemPrompt, contentBlocks, apiKey) {
+  const res = await fetch(ANTHROPIC_API_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+    },
+    body: JSON.stringify({
+      model: ANTHROPIC_MODEL,
+      max_tokens: 300,
+      system: systemPrompt,
+      messages: [{ role: "user", content: contentBlocks }],
     }),
   });
   if (!res.ok) {
@@ -402,7 +463,75 @@ fileInput.addEventListener("change", async () => {
   } catch (e) {
     placeholders.forEach(p => { p.classList.remove("uploading"); p.querySelector(".meta").textContent = `failed to upload — ${e.message}`; });
   }
+
+  // Fully automatic brand-deck → gift-app branding (2026-12-08 call): no
+  // manual logo/color picker — Claude looks at the deck's own cover pages
+  // and picks the logo + primary color itself. Only runs once a brand name
+  // is entered (that's the key branding gets stored/looked up under) and
+  // only against the first uploaded file, since a client almost always
+  // uploads one deck at a time.
+  detectBranding(files[0]).catch(() => { /* best-effort — see detectBranding's own status messaging */ });
 });
+
+const BRANDING_DETECTION_PROMPT = `You're looking at the first few pages of a brand deck (most often a cover page and a couple that follow). Two things, from what you can actually SEE in the images — don't guess beyond the evidence:
+
+1. Which image number (1-indexed, in the order given) most clearly shows a clean, standalone version of the brand's own logo mark — not mixed in with lots of other text, product photos, or busy layout. Use 0 if none of the given images qualifies.
+2. The single primary/accent brand color used across these pages, as a hex code — the color that's clearly load-bearing (used for the logo itself, headers, or a recurring accent), not just an incidental background or photo tone. Use null if nothing is clearly a deliberate brand color.
+
+Respond with STRICT JSON ONLY (no markdown fences, no commentary) in exactly this shape:
+{"logo_page": 0, "color_hex": null, "note": "one short sentence on what you saw"}`;
+
+async function detectBranding(file) {
+  const brandName = document.getElementById("f-brand-name").value.trim();
+  const statusEl = document.getElementById("brand-detect-status");
+  if (!brandName) {
+    statusEl.textContent = "Add a brand/company name above to auto-apply this deck's branding to the gift app.";
+    return;
+  }
+  if (!file || file.type !== "application/pdf") return;
+
+  let apiKey = getAnthropicKey();
+  if (!apiKey) apiKey = await promptForAnthropicKey();
+  if (!apiKey) return;
+
+  statusEl.textContent = "Reading your brand deck for a logo + primary color…";
+  try {
+    const images = await window.renderPdfPageImages(file, 3);
+    const contentBlocks = [
+      { type: "text", text: `Brand deck pages (image 1 of ${images.length} through image ${images.length} of ${images.length}, in order):` },
+      ...images.map(dataUrl => ({
+        type: "image",
+        source: { type: "base64", media_type: "image/jpeg", data: dataUrl.split(",")[1] },
+      })),
+    ];
+    const raw = await callAnthropicVision(BRANDING_DETECTION_PROMPT, contentBlocks, apiKey);
+    const parsed = parseJsonReply(raw);
+
+    const branding = {};
+    if (parsed.logo_page && parsed.logo_page >= 1 && parsed.logo_page <= images.length) {
+      branding.logo = images[parsed.logo_page - 1];
+    }
+    if (parsed.color_hex && /^#[0-9a-f]{6}$/i.test(parsed.color_hex)) {
+      branding.color = parsed.color_hex;
+    }
+
+    if (!branding.logo && !branding.color) {
+      statusEl.textContent = `Couldn't confidently detect a logo or brand color from this deck${parsed.note ? " — " + parsed.note : ""}. The gift app will keep Agency Eight's default look for now.`;
+      return;
+    }
+    saveClientBranding(brandName, branding);
+    statusEl.textContent = `Detected and applied to ${escHtml(brandName)}'s gift app.`;
+    document.getElementById("brand-detect-preview").classList.remove("hidden");
+    if (branding.logo) document.getElementById("brand-detect-logo").src = branding.logo;
+    else document.getElementById("brand-detect-logo").style.display = "none";
+    if (branding.color) {
+      document.getElementById("brand-detect-swatch").style.background = branding.color;
+      document.getElementById("brand-detect-color-label").textContent = branding.color;
+    }
+  } catch (e) {
+    statusEl.textContent = `Couldn't read this deck for branding (${e.message}).`;
+  }
+}
 
 // Restore any files already uploaded this session (e.g. coming back to this page).
 (async () => {

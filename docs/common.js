@@ -16,21 +16,27 @@ const A8I_CAMPAIGN_MEMBERS_KEY = "a8i_campaign_members"; // { campaignId: [creat
 const A8I_CLIENT_NAME = "Demo Brand"; // stand-in until real client accounts/login exist
 
 // Client-facing form branding (2026-12-08 call: "is there a way to make that
-// form be in the client's branding?" / "probably if they add it, which is
-// pretty easy"). Plain config for now, same stand-in approach as
-// A8I_CLIENT_NAME above — a real client gets branded simply by adding an
-// entry here (logo path + accent color), no code change beyond that, until
-// there's an actual per-client settings UI to upload these through. Any
-// client with no entry (or an entry missing a field) falls back to Agency
-// Eight's own default look for that field.
-const CLIENT_BRANDING = {
-  // "Demo Brand" deliberately has no overrides — the gift form shows Agency
-  // Eight's own branding by default, exactly like today, until a real
-  // client's logo/color is added below.
-};
+// form be in the client's branding?" — plus the follow-up: once a client
+// uploads their brand deck/logo in Onboarding, that logo/color should carry
+// straight through into their gift app automatically, no manual re-entry).
+// Populated by Onboarding's AI brand-deck detection (see onboarding.html's
+// detectBranding()) — this file only reads/writes the shared store, same
+// plain-localStorage approach every other piece of this prototype's state
+// uses (no real backend/account system yet). Keyed by brand/client name,
+// the same string creators' own `.client` field is expected to carry.
+const CLIENT_BRANDING_KEY = "a8i_client_branding";
 
+function loadClientBranding() {
+  try { return JSON.parse(localStorage.getItem(CLIENT_BRANDING_KEY) || "{}"); } catch { return {}; }
+}
+function saveClientBranding(clientName, branding) {
+  if (!clientName) return;
+  const all = loadClientBranding();
+  all[clientName] = { ...(all[clientName] || {}), ...branding };
+  localStorage.setItem(CLIENT_BRANDING_KEY, JSON.stringify(all));
+}
 function getClientBranding(clientName) {
-  const b = CLIENT_BRANDING[clientName] || {};
+  const b = loadClientBranding()[clientName] || {};
   return { logo: b.logo || null, color: b.color || null };
 }
 
