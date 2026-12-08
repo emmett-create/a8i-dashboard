@@ -39,11 +39,11 @@ const ANTHROPIC_MODEL = "claude-haiku-5-5"; // same model a8i's own backend uses
 const PROCESSED_LABEL = "Processed";
 const MAX_THREADS_PER_RUN = 25; // bounds one run's time/quota use; a big backlog just finishes over several 10-minute runs instead of one long one
 const CATEGORY_LABELS = {
-  "Agree": "Agree",
-  "Decline": "Decline",
-  "Asks For Paid": "Asks For Paid",
-  "Asks About Posting": "Asks About Posting",
-  "Needs Human Review": "Needs Human Review",
+  "Agree": "Agree (A8)",
+  "Decline": "Decline (A8)",
+  "Asks For Paid": "Asks For Paid (A8)",
+  "Asks About Posting": "Asks About Posting (A8)",
+  "Needs Human Review": "Needs Review (A8)",
 };
 
 // Identical taxonomy to app.py's _classify() — keep these in sync if that
