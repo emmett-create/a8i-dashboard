@@ -361,6 +361,7 @@ if (!campaign) {
 
     document.getElementById("cl-search").addEventListener("input", renderRows);
     renderRows();
+    wireCreatorCardClicks("cl-tbody", id => rows0.find(x => x.id === id));
   }
 
   render();

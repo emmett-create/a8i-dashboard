@@ -317,3 +317,129 @@ function getSessionId() {
 function renderFooter() {
   return `<footer class="site-footer">&copy; 2026 Agency Eight. A8I is built on the same system behind Agency Eight's full-service gifting programs. &middot; <a href="privacy.html">Privacy Policy</a></footer>`;
 }
+
+// ── Creator Card (mock data — no real creator-profile DB yet) ────────────
+// Every number here is seeded off the creator's id, so the same creator
+// shows the same mock stats on every click instead of reshuffling on each
+// open. Field shape intentionally mirrors the real Influencer Data Tool's
+// EMV model (Engagement Rate %, Posts Last 90 Days, Est. EMV = followers x
+// engagement rate x $0.01) so this slots into that model once the real
+// creator database lands, instead of inventing a parallel one. No ShopMy-
+// style commerce fields (order volume, conversion rate, creator score,
+// brand match score) — explicitly out of scope per Agency Eight's call.
+function _seededRandom(seed) {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return function () {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+function _seedFromId(id) {
+  let h = 0;
+  const str = String(id || "x");
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+  return Math.abs(h) || 1;
+}
+const _CC_CAPTIONS = [
+  "Been living in this lately",
+  "Ok this is my new favorite thing",
+  "Linking everything in my stories",
+  "Can't stop talking about this one",
+  "A little weekend reset",
+  "Obsessed doesn't even cover it",
+];
+function mockCreatorProfile(c) {
+  const rand = _seededRandom(_seedFromId(c.id || c.name));
+  const followers = c.followers || 0;
+  const engagementRate = +(rand() * 4 + 1.5).toFixed(1); // 1.5%-5.5%, same field the Apify tool already tracks
+  const postsLast90Days = Math.round(rand() * 20 + 6);
+  const postFrequency = +(postsLast90Days / 12.9).toFixed(1); // per week, over that same 90-day window
+  const estEMV = Math.round(followers * engagementRate * 0.01); // same formula as the live Influencer Data Tool
+  const platforms = [];
+  if (c.ig_handle) platforms.push("Instagram");
+  if (c.tt_handle) platforms.push("TikTok");
+  if (!platforms.length) platforms.push("Instagram");
+  const posts = Array.from({ length: 3 }, (_, i) => {
+    const platform = platforms[i % platforms.length];
+    const views = Math.round((followers || 5000) * (rand() * 1.8 + 0.4));
+    const emv = Math.round((estEMV / postsLast90Days) * (0.6 + rand() * 0.8)) || 0;
+    return { platform, caption: _CC_CAPTIONS[Math.floor(rand() * _CC_CAPTIONS.length)], views, emv };
+  });
+  return {
+    bio: `${c.vertical || "Lifestyle"} creator${c.location ? ` based in ${c.location}` : ""}.`,
+    engagementRate,
+    postsLast90Days,
+    postFrequency,
+    estEMV,
+    posts,
+  };
+}
+function _ccAvatarColor(seed) {
+  const palette = ["#CA0100", "#7A1210", "#B23A2E", "#8C1C13", "#A62639"];
+  return palette[seed % palette.length];
+}
+function _ccInitials(name) {
+  return (name || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
+}
+function openCreatorCardModal(c) {
+  const profile = mockCreatorProfile(c);
+  let root = document.getElementById("modal-root");
+  if (!root) {
+    root = document.createElement("div");
+    root.id = "modal-root";
+    document.body.appendChild(root);
+  }
+  const handles = [
+    c.ig_handle ? `@${c.ig_handle} (IG)` : null,
+    c.tt_handle ? `@${c.tt_handle} (TT)` : null,
+  ].filter(Boolean).join(" &middot; ");
+  root.innerHTML = `
+    <div class="overlay" id="cc-overlay">
+      <div class="modal-card creator-card-modal">
+        <button class="cc-close" type="button" id="cc-close" aria-label="Close">&times;</button>
+        <div class="cc-header">
+          <div class="cc-avatar" style="background:${_ccAvatarColor(_seedFromId(c.id || c.name))}">${escHtml(_ccInitials(c.name))}</div>
+          <div>
+            <h3 style="margin-bottom:2px">${escHtml(c.name)}</h3>
+            <div class="cc-handles">${handles || "No linked handles"}</div>
+          </div>
+        </div>
+        <p class="cc-bio">${escHtml(profile.bio)}</p>
+        <div class="cc-stats">
+          <div class="cc-stat"><div class="cc-stat-value">${fmtFollowers(c.followers)}</div><div class="cc-stat-label">Social Following</div></div>
+          <div class="cc-stat"><div class="cc-stat-value">${profile.postFrequency}/wk</div><div class="cc-stat-label">Post Frequency</div></div>
+          <div class="cc-stat"><div class="cc-stat-value">${profile.engagementRate}%</div><div class="cc-stat-label">Engagement Rate</div></div>
+          <div class="cc-stat"><div class="cc-stat-value">$${profile.estEMV.toLocaleString()}</div><div class="cc-stat-label">Est. EMV (90d)</div></div>
+        </div>
+        <div class="cc-posts-label">Recent Posts <span class="cc-mock-badge">Mock data — sample only</span></div>
+        <div class="cc-posts">
+          ${profile.posts.map(p => `
+            <div class="cc-post">
+              <div class="cc-post-thumb">${p.platform === "TikTok" ? "TT" : "IG"}</div>
+              <div class="cc-post-body">
+                <div class="cc-post-caption">${escHtml(p.caption)}</div>
+                <div class="cc-post-metrics">${p.views.toLocaleString()} views &middot; $${p.emv.toLocaleString()} EMV</div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    </div>
+  `;
+  const overlay = document.getElementById("cc-overlay");
+  const close = () => { root.innerHTML = ""; };
+  document.getElementById("cc-close").addEventListener("click", close);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+}
+function wireCreatorCardClicks(tbodyId, findCreator) {
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  tbody.addEventListener("click", (e) => {
+    const cell = e.target.closest(".name-cell");
+    if (!cell) return;
+    const row = cell.closest("tr");
+    const c = findCreator(row.dataset.id);
+    if (c) openCreatorCardModal(c);
+  });
+}

@@ -442,6 +442,7 @@ function renderReviewTab() {
 
   updateTally();
   render();
+  wireCreatorCardClicks("src-tbody", id => allCreators.find(x => x.id === id));
 }
 
 // ── Tab 2: Master List (every creator ever approved, across sessions) ────
@@ -595,6 +596,7 @@ function renderMasterTab() {
   });
 
   render();
+  wireCreatorCardClicks("master-tbody", id => approvedCreators.find(x => x.id === id));
 }
 
 tabs.forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
