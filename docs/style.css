@@ -326,6 +326,7 @@ a.btn[aria-disabled="true"] { opacity: .4; pointer-events: none; cursor: not-all
 .review-tally .approved { color: #1a7a1a; }
 .review-tally .disapproved { color: var(--red); }
 .review-tally .pending { color: var(--dim); }
+.review-insight { font-size: 12.5px; color: var(--amber); background: rgba(184,105,10,.08); border: 1px solid rgba(184,105,10,.25); padding: 10px 14px; margin: -8px 0 20px; }
 
 .src-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
 .src-toolbar input[type=search], .src-toolbar select {

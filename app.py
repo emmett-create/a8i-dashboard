@@ -137,6 +137,35 @@ def _generic_vertical_words(creators: list) -> set:
     total = len(creators) or 1
     return {w for w, n in freq.items() if n / total > GENERIC_WORD_DOC_FREQ}
 
+# Loose groups of related vertical/niche terms — plain word-overlap missed
+# real matches like a brief asking for "skincare" against a creator tagged
+# only "beauty", since neither word is a substring of the other. A word can
+# sit in more than one cluster (e.g. "wellness" relates to both skincare and
+# fitness contexts) rather than being forced into one canonical bucket.
+VERTICAL_SYNONYM_CLUSTERS = [
+    {"beauty", "skincare", "makeup", "cosmetics", "skin"},
+    {"fitness", "workout", "gym", "exercise", "athletic", "athleisure"},
+    {"wellness", "health", "selfcare", "mindfulness", "holistic", "skincare"},
+    {"fashion", "style", "outfit", "clothing", "apparel"},
+    {"food", "cooking", "recipes", "culinary", "baking"},
+    {"travel", "adventure", "wanderlust"},
+    {"home", "decor", "interior", "design"},
+    {"parenting", "mom", "mommy", "family", "kids"},
+    {"tech", "gadgets", "technology"},
+    {"finance", "money", "budgeting", "investing"},
+    {"pets", "dog", "cat", "animal"},
+]
+_VERTICAL_SYNONYM_MAP: dict = {}
+for _cluster in VERTICAL_SYNONYM_CLUSTERS:
+    for _term in _cluster:
+        _VERTICAL_SYNONYM_MAP.setdefault(_term, set()).update(_cluster)
+
+def _related_words(words: set) -> set:
+    related = set()
+    for w in words:
+        related |= _VERTICAL_SYNONYM_MAP.get(w, set())
+    return related
+
 def vertical_matches(description: str, vertical, archetype, generic_words: set):
     desc_words = _words(description)
     if not desc_words:
@@ -146,6 +175,10 @@ def vertical_matches(description: str, vertical, archetype, generic_words: set):
     if not combined_words:
         return "unknown"
     overlap = desc_words & combined_words
+    if not overlap:
+        # No literal word in common — try synonym clusters both ways before
+        # giving up, so e.g. "skincare" still catches a "beauty"-only tag.
+        overlap = (_related_words(desc_words) & combined_words) | (desc_words & _related_words(combined_words))
     if not overlap:
         return "no_match"
     # At least one SPECIFIC shared word required — an overlap made up

@@ -58,6 +58,18 @@ function platLink(url, label) {
 }
 function igCell(c) { return c.ig_handle ? platLink(c.ig_url, "@" + c.ig_handle) : `<span class="dim">—</span>`; }
 function ttCell(c) { return c.tt_handle ? platLink(c.tt_url, "@" + c.tt_handle) : `<span class="dim">—</span>`; }
+
+// Same stopword list the backend matcher uses (app.py's STOPWORDS) — kept
+// in sync by hand since this is a static frontend with no shared module.
+const SRC_STOPWORDS = new Set([
+  "the", "a", "an", "and", "or", "who", "that", "not", "like", "we", "want",
+  "creators", "creator", "for", "with", "our", "us", "is", "are", "feel",
+  "think", "already", "love", "worked", "before", "trying", "to", "reach",
+  "also", "but", "than", "just", "in", "on", "of", "be", "been", "about",
+]);
+function srcWords(text) {
+  return ((text || "").toLowerCase().match(/[a-z]+/g) || []).filter(w => !SRC_STOPWORDS.has(w) && w.length > 2);
+}
 function cellOr(v) { return v ? escHtml(v) : `<span class="dim">—</span>`; }
 
 // ── Follower range slider (same tiered scale as Onboarding's, duplicated
@@ -230,6 +242,7 @@ function renderReviewTab() {
       <p class="assist-reply hidden" id="expand-reply"></p>
     </div>
     <div class="review-tally" id="tally"></div>
+    <p class="review-insight hidden" id="insight"></p>
     ${tableShell({
       toolbar: `
         <div class="src-toolbar">
@@ -351,6 +364,30 @@ function renderReviewTab() {
     const pending = allCreators.length - approved - disapproved;
     document.getElementById("tally").innerHTML =
       `<span class="approved">${approved} approved</span><span class="disapproved">${disapproved} disapproved</span><span class="pending">${pending} pending</span>`;
+    updateInsight();
+  }
+
+  // Surfaces what disapproved creators have in common (shared vertical/
+  // archetype words) so it's visible WHY the matcher keeps pulling them in
+  // — a step toward tuning criteria, not an automatic re-match.
+  function updateInsight() {
+    const insight = document.getElementById("insight");
+    const disapproved = allCreators.filter(c => decisions[c.id] === "no");
+    if (disapproved.length < 3) { insight.classList.add("hidden"); return; }
+    const freq = {};
+    disapproved.forEach(c => {
+      new Set(srcWords(`${c.vertical || ""} ${c.archetype || ""}`)).forEach(w => {
+        freq[w] = (freq[w] || 0) + 1;
+      });
+    });
+    const shared = Object.entries(freq)
+      .filter(([, n]) => n / disapproved.length >= 0.5)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([w]) => w);
+    if (!shared.length) { insight.classList.add("hidden"); return; }
+    insight.textContent = `${disapproved.length} disapproved creators are mostly tagged ${shared.join(", ")} — if that's not actually a fit, narrowing your description to exclude it may cut down what the matcher pulls in next time.`;
+    insight.classList.remove("hidden");
   }
 
   function render() {
