@@ -386,6 +386,7 @@ table.src-table { border-collapse: collapse; width: 100%; table-layout: fixed; f
 .src-table thead th .sort-icon { color: var(--red); }
 .src-table tbody tr:hover { background: var(--ivory); }
 .src-table tbody tr.decided-no { opacity: .4; }
+.src-table tbody tr.sel { background: rgba(202,1,0,.06); }
 .src-table td.name-cell { font-weight: 700; color: var(--black); }
 .src-table td.num-cell { font-variant-numeric: tabular-nums; }
 .src-table a.plat-link { color: var(--red); text-decoration: none; font-weight: 600; }
@@ -455,18 +456,19 @@ table.src-table { border-collapse: collapse; width: 100%; table-layout: fixed; f
    clipped by the table's default nowrap+ellipsis. */
 .src-table.track-table th:nth-child(10), .src-table.track-table th:nth-child(11) { white-space: normal; line-height: 1.25; }
 
-.src-table.gift-table th:nth-child(1), .src-table.gift-table td:nth-child(1) { width: 4%; }
-.src-table.gift-table th:nth-child(2), .src-table.gift-table td:nth-child(2) { width: 6%; }
-.src-table.gift-table th:nth-child(3), .src-table.gift-table td:nth-child(3) { width: 8%; }
+.src-table.gift-table th:nth-child(1), .src-table.gift-table td:nth-child(1) { width: 3%; }
+.src-table.gift-table th:nth-child(2), .src-table.gift-table td:nth-child(2) { width: 4%; }
+.src-table.gift-table th:nth-child(3), .src-table.gift-table td:nth-child(3) { width: 6%; }
 .src-table.gift-table th:nth-child(4), .src-table.gift-table td:nth-child(4) { width: 8%; }
-.src-table.gift-table th:nth-child(5), .src-table.gift-table td:nth-child(5) { width: 9%; }
+.src-table.gift-table th:nth-child(5), .src-table.gift-table td:nth-child(5) { width: 8%; }
 .src-table.gift-table th:nth-child(6), .src-table.gift-table td:nth-child(6) { width: 9%; }
-.src-table.gift-table th:nth-child(7), .src-table.gift-table td:nth-child(7) { width: 8%; }
-.src-table.gift-table th:nth-child(8), .src-table.gift-table td:nth-child(8) { width: 7%; }
-.src-table.gift-table th:nth-child(9), .src-table.gift-table td:nth-child(9) { width: 12%; }
-.src-table.gift-table th:nth-child(10), .src-table.gift-table td:nth-child(10) { width: 8%; }
-.src-table.gift-table th:nth-child(11), .src-table.gift-table td:nth-child(11) { width: 9%; }
-.src-table.gift-table th:nth-child(12), .src-table.gift-table td:nth-child(12) { width: 11%; }
+.src-table.gift-table th:nth-child(7), .src-table.gift-table td:nth-child(7) { width: 9%; }
+.src-table.gift-table th:nth-child(8), .src-table.gift-table td:nth-child(8) { width: 8%; }
+.src-table.gift-table th:nth-child(9), .src-table.gift-table td:nth-child(9) { width: 7%; }
+.src-table.gift-table th:nth-child(10), .src-table.gift-table td:nth-child(10) { width: 12%; }
+.src-table.gift-table th:nth-child(11), .src-table.gift-table td:nth-child(11) { width: 8%; }
+.src-table.gift-table th:nth-child(12), .src-table.gift-table td:nth-child(12) { width: 9%; }
+.src-table.gift-table th:nth-child(13), .src-table.gift-table td:nth-child(13) { width: 11%; }
 
 .src-table.formgen-table th:nth-child(1), .src-table.formgen-table td:nth-child(1) { width: 15%; }
 .src-table.formgen-table th:nth-child(2), .src-table.formgen-table td:nth-child(2) { width: 13%; }
