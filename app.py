@@ -641,7 +641,13 @@ def outreach_replies():
             "internal_date": int(full.get("internalDate") or 0),
         }
         if ANTHROPIC_API_KEY and body and not is_outgoing:
-            entry["classification"] = _classify(body)
+            try:
+                entry["classification"] = _classify(body)
+            except Exception:
+                # A bad/expired key or a transient API error shouldn't take
+                # down the whole inbox — fall back the same way _classify
+                # itself already does when it can't get a clean answer.
+                entry["classification"] = "Needs Human Review"
 
         thread_id = full["threadId"]
         t = threads.setdefault(thread_id, {
