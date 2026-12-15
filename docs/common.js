@@ -45,7 +45,7 @@ function loadA8iCampaigns() {
 }
 function saveA8iCampaigns(list) { localStorage.setItem(A8I_CAMPAIGNS_KEY, JSON.stringify(list)); }
 
-function createA8iCampaign({ name, description, outreachGoal, giftGoal, startDate, endDate }) {
+function createA8iCampaign({ name, description, outreachGoal, giftGoal, startDate, endDate, allowRepeatGifts }) {
   const list = loadA8iCampaigns();
   const campaign = {
     id: crypto.randomUUID ? crypto.randomUUID() : (Date.now() + "-" + Math.random().toString(36).slice(2)),
@@ -55,6 +55,11 @@ function createA8iCampaign({ name, description, outreachGoal, giftGoal, startDat
     giftGoal: giftGoal ? Number(giftGoal) : null,
     startDate: startDate || null,
     endDate: endDate || null,
+    // Ported from Caro's seeding system's allow_repeat_gifts (2026-12-15
+    // call) — same default: blank/missing means on, i.e. creators already
+    // gifted in another campaign are still allowed in this one unless
+    // someone explicitly turns it off.
+    allowRepeatGifts: allowRepeatGifts !== false,
     createdAt: new Date().toISOString(),
   };
   list.push(campaign);

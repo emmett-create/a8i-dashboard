@@ -108,6 +108,9 @@ function openCreateCampaignModal() {
             <input type="date" id="cc-end-date">
           </div>
         </div>
+        <div class="field">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="cc-allow-repeat" checked> Allow creators already gifted in another campaign</label>
+        </div>
         <div class="modal-actions">
           <button class="btn btn-outline" id="cc-cancel" type="button">Cancel</button>
           <button class="btn btn-solid" id="cc-save" type="button">Create campaign</button>
@@ -130,6 +133,7 @@ function openCreateCampaignModal() {
       giftGoal: document.getElementById("cc-gift-goal").value,
       startDate: document.getElementById("cc-start-date").value,
       endDate: document.getElementById("cc-end-date").value,
+      allowRepeatGifts: document.getElementById("cc-allow-repeat").checked,
     });
     window.location.href = `campaign.html?id=${encodeURIComponent(campaign.id)}`;
   });

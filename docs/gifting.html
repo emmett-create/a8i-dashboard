@@ -104,7 +104,7 @@ const FLAG_LABELS = {
   no_email: "No email",
   address: "Incomplete address",
   duplicate: "Duplicate application",
-  multi_campaign: "In more than one campaign",
+  multi_campaign: "Already gifted in another campaign",
 };
 function computeFlags(c, g, emailCounts) {
   const flags = [];
@@ -115,15 +115,27 @@ function computeFlags(c, g, emailCounts) {
   if (!g.shipping || g.shipping.split(",").map(s => s.trim()).filter(Boolean).length < 3) flags.push("address");
   const email = (g.email || "").trim().toLowerCase();
   if (email && emailCounts[email] > 1) flags.push("duplicate");
-  // Stand-in for her previous_campaign flag: a8i's gift-application data
-  // isn't scoped per-campaign yet (GIFT_KEY is one flat object keyed only
-  // by creator id, shared across every campaign a creator is in) — so the
-  // real "already gifted in a DIFFERENT campaign, with its own order
-  // status" check isn't possible to replicate faithfully yet. This instead
-  // flags creators who are simply in more than one a8i campaign at all, as
-  // a cheaper but honest proxy worth a human glance.
-  const membershipCount = Object.values(loadA8iCampaignMembers()).filter(ids => ids.includes(c.id)).length;
-  if (membershipCount > 1) flags.push("multi_campaign");
+  // Ported from Caro's previous_campaign flag (seeding/orders.py: flags a
+  // creator only when they already have an order in a DIFFERENT campaign
+  // AND that campaign's allow_repeat_gifts is off — her default is on, a
+  // repeat is fine unless someone explicitly disallows it). 2026-12-15
+  // call clarified this isn't a day-based cooldown at all (that's a
+  // SEPARATE setting of hers, outreach_cooldown_days, scoped to outreach
+  // re-contact, not gifting) — it's a flat per-campaign allow/disallow.
+  //
+  // Still an honest proxy, not a perfect port: a8i's order data (ORDER_KEY)
+  // isn't scoped per-campaign yet — one flat record per creator id, shared
+  // across every campaign they're in — so there's no way to confirm the
+  // existing order actually belongs to the OTHER campaign specifically
+  // rather than this one. Requiring both "has an order at all" AND "is a
+  // member of more than one campaign" is closer to her real signal than
+  // membership count alone (the old version here), since membership alone
+  // doesn't mean they were ever actually gifted.
+  if (campaign && campaign.allowRepeatGifts === false) {
+    const hasOrder = !!loadOrders()[c.id];
+    const membershipCount = Object.values(loadA8iCampaignMembers()).filter(ids => ids.includes(c.id)).length;
+    if (hasOrder && membershipCount > 1) flags.push("multi_campaign");
+  }
   return flags;
 }
 
