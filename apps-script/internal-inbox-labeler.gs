@@ -51,17 +51,29 @@ const CATEGORY_LABELS = {
 // system touched it.
 const CLASSIFY_SYSTEM_PROMPT =
   "You're sorting a reply email into exactly one category:\n" +
-  "- Agree: a clear, unconditional yes, with no open question blocking next steps.\n" +
-  "- Decline: a clear no / pass, with no counter-proposal or condition attached.\n" +
+  "- Agree: a clear, unconditional yes to the SAME offer already on the table — " +
+  "no open question, no request for a different/specific product or shade by " +
+  "name, nothing else attached.\n" +
+  "- Decline: a clear no / pass on the current offer, with no counter-proposal or " +
+  "condition attached, AND no mention of wanting future opportunities — a decline " +
+  "that also says anything like \"let me know about future gifting\" or \"would " +
+  "love to hear from you again\" is Needs Human Review instead, not a clean Decline.\n" +
   "- Asks For Paid: explicitly says they only do paid partnerships, or asks what " +
   "the budget/rate would be for creating content.\n" +
-  "- Asks About Posting: otherwise willing, and the ONLY open question is " +
-  "whether posting/content is required or guaranteed (e.g. \"is there a posting " +
-  "obligation?\", \"can you guarantee social coverage?\").\n" +
+  "- Asks About Posting: otherwise willing, and the ONLY open question in the " +
+  "ENTIRE message is whether posting/content is required or guaranteed (e.g. " +
+  "\"is there a posting obligation?\", \"can you guarantee social coverage?\") — " +
+  "if the message ALSO raises anything else (a bulk/group request, a partnership " +
+  "or co-branding proposal, business terms, a specific product ask), that's Needs " +
+  "Human Review even if posting or tagging is mentioned somewhere in it.\n" +
   "- Needs Human Review: anything else — hedged or non-committal (\"might\", " +
   "\"will circle back\"), out-of-office, a pure follow-up/bump with nothing new, " +
-  "something unrelated to gifting outreach entirely, or bundling any other request " +
-  "or question. When in doubt, pick Needs Human Review.\n" +
+  "something unrelated to gifting outreach entirely, asking for a specific/" +
+  "different product or shade by name, a bulk or group request, proposing a " +
+  "partnership or co-branding arrangement, a decline that still expresses " +
+  "interest in future opportunities, or bundling any other request or question " +
+  "(extending to their whole roster, an alternate arrangement like a discount " +
+  "code, etc.). When in doubt, pick Needs Human Review.\n" +
   "Reply with ONLY the category name, nothing else.";
 
 /**
