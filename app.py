@@ -585,11 +585,30 @@ def outreach_send(payload: Optional[dict] = None):
         "Hi! This is a test outreach email from the A8i prototype.\n\n"
         "Reply to this email to test the reply-detection flow.\n\n- A8i test"
     )
+    # Replying from the Inbox tab passes these along so the new message
+    # threads into the existing Gmail conversation instead of starting a
+    # new one each time — without In-Reply-To/References (what any normal
+    # mail client sets on a reply) and the Gmail threadId, every send here
+    # would otherwise land as its own standalone thread.
+    thread_id = (payload or {}).get("thread_id")
+    in_reply_to = (payload or {}).get("in_reply_to")
+
     msg = email.mime.text.MIMEText(body_text)
-    msg["to"] = to
-    msg["subject"] = subject
+    # Must be capitalized exactly like this — Gmail preserves whatever casing
+    # we send, and the reply-reading code below looks up headers.get("To")
+    # / headers.get("Subject") with capitals. A lowercase "to"/"subject" here
+    # silently fails that lookup on every self-composed email: the sender
+    # shows as "Unknown" and the subject never makes it out of the body text.
+    msg["To"] = to
+    msg["Subject"] = subject
+    if in_reply_to:
+        msg["In-Reply-To"] = in_reply_to
+        msg["References"] = in_reply_to
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
-    sent = service.users().messages().send(userId="me", body={"raw": raw}).execute()
+    send_body = {"raw": raw}
+    if thread_id:
+        send_body["threadId"] = thread_id
+    sent = service.users().messages().send(userId="me", body=send_body).execute()
     return {"sent": True, "to": to, "thread_id": sent["threadId"]}
 
 
@@ -638,7 +657,9 @@ def outreach_replies():
         entry = {
             "id": ref["id"],
             "from": headers.get("From"),
+            "to": headers.get("To"),
             "subject": headers.get("Subject"),
+            "message_id": headers.get("Message-ID"),
             "snippet": full.get("snippet"),
             "body": body,
             "is_outgoing": is_outgoing,

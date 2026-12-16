@@ -821,9 +821,12 @@ html, body { height: 100%; }
 .inbox-sim-btn:hover { border-color: var(--red); color: var(--red); }
 .inbox-thread { padding: 4px 4px 18px; display: flex; flex-direction: column; gap: 10px; }
 .inbox-bubble { max-width: 62%; padding: 10px 14px; border-radius: 14px; font-size: 13px; line-height: 1.5; }
-.inbox-bubble.agency { align-self: flex-start; background: rgba(0,0,0,.04); color: var(--black); }
-.inbox-bubble.creator { align-self: flex-end; background: var(--red); color: var(--white); }
+.inbox-bubble.creator { align-self: flex-start; background: rgba(0,0,0,.04); color: var(--black); }
+.inbox-bubble.agency { align-self: flex-end; background: var(--red); color: var(--white); }
+.inbox-bubble-subject { font-weight: 700; margin-bottom: 6px; }
+.inbox-bubble-text { white-space: pre-wrap; }
 .inbox-bubble-meta { font-size: 10.5px; opacity: .65; margin-top: 5px; }
+.inbox-bubble.agency .inbox-bubble-meta { opacity: .8; }
 .inbox-reply-row { display: flex; gap: 10px; align-items: flex-end; margin-top: 6px; }
 .inbox-reply-input {
   flex: 1 1 auto; min-height: 44px; max-height: 120px; resize: vertical; font-family: inherit; font-size: 13px;
