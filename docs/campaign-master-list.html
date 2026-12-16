@@ -46,6 +46,7 @@ const DECISIONS_KEY = "a8i_creator_decisions";
 const KNOWN_KEY = "a8i_known_creators";
 function loadDecisions() { try { return JSON.parse(localStorage.getItem(DECISIONS_KEY) || "{}"); } catch { return {}; } }
 function loadKnown() { try { return JSON.parse(localStorage.getItem(KNOWN_KEY) || "{}"); } catch { return {}; } }
+function saveKnown(k) { localStorage.setItem(KNOWN_KEY, JSON.stringify(k)); }
 
 function fmtFollowers(n) { return n == null ? "—" : n.toLocaleString(); }
 function platLink(url, label) {
@@ -209,6 +210,7 @@ if (!campaign) {
           <th class="no-sort">Instagram</th>
           <th class="no-sort">TikTok</th>
           <th class="no-sort">Followers</th>
+          <th class="no-sort">Edit</th>
           <th class="no-sort">Vertical</th>
           <th class="no-sort">Gender</th>
           <th class="no-sort">Client</th>
@@ -262,15 +264,16 @@ if (!campaign) {
       document.getElementById("pick-tbody").innerHTML = rows.length ? rows.map(c => `
         <tr data-id="${escHtml(c.id)}">
           <td><input type="checkbox" class="pick-chk" data-id="${escHtml(c.id)}" ${selected.has(c.id) ? "checked" : ""}></td>
-          <td class="name-cell">${escHtml(c.name)}</td>
-          <td>${igCell(c)}</td>
-          <td>${ttCell(c)}</td>
-          <td class="num-cell">${fmtFollowers(c.followers)}</td>
+          <td class="name-cell" data-field="name">${escHtml(c.name)}</td>
+          <td data-field="ig_handle">${igCell(c)}</td>
+          <td data-field="tt_handle">${ttCell(c)}</td>
+          <td class="num-cell" data-field="followers">${fmtFollowers(c.followers)}</td>
+          ${creatorEditButtonCell()}
           <td>${cellOr(c.vertical)}</td>
           <td>${cellOr(c.gender)}</td>
           <td>${escHtml(c.client)}</td>
         </tr>
-      `).join("") : `<tr><td colspan="8" class="dim" style="text-align:center;padding:30px">No creators match these filters.</td></tr>`;
+      `).join("") : `<tr><td colspan="9" class="dim" style="text-align:center;padding:30px">No creators match these filters.</td></tr>`;
 
       document.querySelectorAll(".pick-chk").forEach(cb => {
         cb.addEventListener("change", () => {
@@ -278,6 +281,8 @@ if (!campaign) {
           updateAddBtn();
         });
       });
+
+      wireCreatorEditButtons(document.getElementById("pick-tbody"), known, ["name", "ig_handle", "tt_handle", "followers"], renderRows);
     }
 
     document.getElementById("pick-select-all").addEventListener("change", (e) => {
@@ -321,6 +326,7 @@ if (!campaign) {
             <th class="no-sort">Instagram</th>
             <th class="no-sort">TikTok</th>
             <th class="no-sort">Followers</th>
+            <th class="no-sort">Edit</th>
             <th class="no-sort">Vertical</th>
             <th class="no-sort">Gender</th>
             <th class="no-sort">Client</th>
@@ -339,16 +345,17 @@ if (!campaign) {
       document.getElementById("shown-count").textContent = `Showing ${rows.length.toLocaleString()} of ${rows0.length.toLocaleString()} pulled in`;
       document.getElementById("cl-tbody").innerHTML = rows.length ? rows.map(c => `
         <tr data-id="${escHtml(c.id)}">
-          <td class="name-cell">${escHtml(c.name)}</td>
-          <td>${igCell(c)}</td>
-          <td>${ttCell(c)}</td>
-          <td class="num-cell">${fmtFollowers(c.followers)}</td>
+          <td class="name-cell" data-field="name">${escHtml(c.name)}</td>
+          <td data-field="ig_handle">${igCell(c)}</td>
+          <td data-field="tt_handle">${ttCell(c)}</td>
+          <td class="num-cell" data-field="followers">${fmtFollowers(c.followers)}</td>
+          ${creatorEditButtonCell()}
           <td>${cellOr(c.vertical)}</td>
           <td>${cellOr(c.gender)}</td>
           <td>${escHtml(c.client)}</td>
           <td><button class="remove-btn" type="button" data-id="${escHtml(c.id)}">Remove</button></td>
         </tr>
-      `).join("") : `<tr><td colspan="8" class="dim" style="text-align:center;padding:30px">No creators match this search.</td></tr>`;
+      `).join("") : `<tr><td colspan="9" class="dim" style="text-align:center;padding:30px">No creators match this search.</td></tr>`;
 
       document.querySelectorAll(".remove-btn").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -357,6 +364,8 @@ if (!campaign) {
           render();
         });
       });
+
+      wireCreatorEditButtons(document.getElementById("cl-tbody"), known, ["name", "ig_handle", "tt_handle", "followers"], renderRows);
     }
 
     document.getElementById("cl-search").addEventListener("input", renderRows);

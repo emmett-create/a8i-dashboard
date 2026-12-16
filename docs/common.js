@@ -2,6 +2,83 @@ function escHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 }
 
+// ── Shared row-level Edit/Save for creator identity fields (name, IG/TikTok
+// handles, follower counts) — these all live on the SAME shared
+// a8i_known_creators record every page already reads, so saving here is
+// visible on every other page/tab that reads that record too (2026-12-16,
+// Emmett: edits should "reflect everywhere else within the campaign" since
+// it's one shared master record, not a per-tab copy).
+//
+// Takes the CALLING PAGE'S OWN already-loaded `known` object by reference
+// (not a fresh loadKnown() call) and mutates it in place, then calls
+// saveKnown(known) on that same object — every page's row objects (`c` in
+// their own row templates) are themselves entries of that same `known`
+// object (either direct values of it, or aliased into it on load, per
+// sourcing.html's `known[c.id] = c`), so mutating it in place means an
+// immediate re-render (via onSaved) already sees the new values with zero
+// extra plumbing — a plain loadKnown() here would instead hand back a
+// disconnected copy, so the edit would only show up after a hard refresh.
+//
+// Usage per table: each editable <td> needs data-field="<key>" (matching a
+// key in your `fields` list) and a stable <tr data-id="...">. Call
+// wireCreatorEditButtons(tbodyEl, known, fields, onSaved) once after every
+// render of that tbody — onSaved is normally just your own render()
+// function, so Save re-draws the row with its normal (non-edit) formatting
+// restored (clickable IG/TikTok links, formatted follower counts, etc.)
+// instead of this helper trying to reconstruct that formatting itself.
+function creatorEditButtonCell() {
+  return `<td class="no-sort" style="text-align:right;white-space:nowrap">
+    <button class="btn-icon creator-edit-btn" type="button" title="Edit">&#9998;</button>
+  </td>`;
+}
+
+const CREATOR_EDIT_FIELD_TYPES = {
+  name: "text", ig_handle: "text", tt_handle: "text",
+  ig_followers: "number", tt_followers: "number", followers: "number",
+};
+
+function wireCreatorEditButtons(tbody, known, fields, onSaved) {
+  tbody.querySelectorAll(".creator-edit-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const tr = btn.closest("tr");
+      const id = tr && tr.dataset.id;
+      if (!id) return;
+      if (btn.dataset.editing === "1") {
+        if (!known[id]) known[id] = { id };
+        fields.forEach(key => {
+          const td = tr.querySelector(`[data-field="${key}"]`);
+          const input = td && td.querySelector("input");
+          if (!input) return;
+          const type = CREATOR_EDIT_FIELD_TYPES[key] || "text";
+          let v = input.value.trim();
+          if (type === "number") {
+            v = v === "" ? null : Number(v.replace(/[^0-9.\-]/g, ""));
+            if (v !== null && Number.isNaN(v)) v = null;
+          } else {
+            v = v.replace(/^@/, "").trim() || null;
+          }
+          known[id][key] = v;
+        });
+        saveKnown(known);
+        if (onSaved) onSaved();
+        return;
+      }
+      const record = known[id] || {};
+      fields.forEach(key => {
+        const td = tr.querySelector(`[data-field="${key}"]`);
+        if (!td) return;
+        const type = CREATOR_EDIT_FIELD_TYPES[key] || "text";
+        const raw = record[key];
+        const value = type === "number" ? (raw == null ? "" : raw) : (raw || "").toString().replace(/^@/, "");
+        td.innerHTML = `<input type="${type === "number" ? "number" : "text"}" class="creator-edit-input" value="${escHtml(value)}" style="width:100%;min-width:70px;font:inherit;padding:3px 5px;box-sizing:border-box">`;
+      });
+      btn.innerHTML = "&#10003;";
+      btn.title = "Save";
+      btn.dataset.editing = "1";
+    });
+  });
+}
+
 // ── Campaigns (shared data layer for the per-campaign product reframe,
 // 2026-11-30 call) — plain localStorage for now, matching how the rest of
 // this prototype persists state (no backend yet). Prefixed A8I_/a8i to
