@@ -1006,6 +1006,19 @@ seedTestCreatorIntoOutreachOnce();
 let backendReachable = false;
 let gmailConnected = false;
 
+// Gmail's plain-text body includes the entire quoted history below each
+// new reply ("On <date> <name> wrote:" + "> " quoted lines) — strip that
+// off so the thread view shows clean back-and-forth bubbles instead of
+// every message re-showing everything before it.
+function stripQuotedReply(text) {
+  if (!text) return text;
+  const onWroteMatch = text.match(/\n*On .{0,120}wrote:\s*\n?/s);
+  let cut = onWroteMatch ? text.slice(0, onWroteMatch.index) : text;
+  cut = cut.split(/\n-{2,}\s*Original Message\s*-{2,}/i)[0];
+  cut = cut.split("\n").filter(line => !line.trim().startsWith(">")).join("\n");
+  return cut.trim();
+}
+
 async function refreshLiveThreads() {
   let status;
   try {
@@ -1033,7 +1046,7 @@ async function refreshLiveThreads() {
       read: !incoming.some(m => m.is_unread),
       isLive: true,
       gmail_url: t.gmail_url,
-      messages: t.messages.map(m => ({ from: m.is_outgoing ? "agency" : "creator", text: m.body || m.snippet || "", at: m.internal_date })),
+      messages: t.messages.map(m => ({ from: m.is_outgoing ? "agency" : "creator", text: stripQuotedReply(m.body || m.snippet || ""), at: m.internal_date })),
     };
   });
   updateInboxHeaderLink();
