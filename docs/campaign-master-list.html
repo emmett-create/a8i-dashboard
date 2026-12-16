@@ -210,7 +210,6 @@ if (!campaign) {
           <th class="no-sort">Instagram</th>
           <th class="no-sort">TikTok</th>
           <th class="no-sort">Followers</th>
-          <th class="no-sort">Edit</th>
           <th class="no-sort">Vertical</th>
           <th class="no-sort">Gender</th>
           <th class="no-sort">Client</th>
@@ -218,6 +217,7 @@ if (!campaign) {
         bodyId: "pick-tbody",
         extraClass: "master-table",
       })}
+      ${creatorEditToggleHtml("pick-edit-toggle")}
       <div class="form-cta">
         <button class="btn btn-solid" id="pick-add-btn" type="button" aria-disabled="true">Add 0 creators to this campaign</button>
       </div>
@@ -268,12 +268,11 @@ if (!campaign) {
           <td data-field="ig_handle">${igCell(c)}</td>
           <td data-field="tt_handle">${ttCell(c)}</td>
           <td class="num-cell" data-field="followers">${fmtFollowers(c.followers)}</td>
-          ${creatorEditButtonCell()}
           <td>${cellOr(c.vertical)}</td>
           <td>${cellOr(c.gender)}</td>
           <td>${escHtml(c.client)}</td>
         </tr>
-      `).join("") : `<tr><td colspan="9" class="dim" style="text-align:center;padding:30px">No creators match these filters.</td></tr>`;
+      `).join("") : `<tr><td colspan="8" class="dim" style="text-align:center;padding:30px">No creators match these filters.</td></tr>`;
 
       document.querySelectorAll(".pick-chk").forEach(cb => {
         cb.addEventListener("change", () => {
@@ -281,8 +280,6 @@ if (!campaign) {
           updateAddBtn();
         });
       });
-
-      wireCreatorEditButtons(document.getElementById("pick-tbody"), known, ["name", "ig_handle", "tt_handle", "followers"], renderRows);
     }
 
     document.getElementById("pick-select-all").addEventListener("change", (e) => {
@@ -303,6 +300,8 @@ if (!campaign) {
       persistMembers();
       render();
     });
+
+    wireCreatorEditToggle("pick-edit-toggle", "pick-tbody", known, ["name", "ig_handle", "tt_handle", "followers"], renderRows);
 
     updateAddBtn();
     renderRows();
@@ -326,7 +325,6 @@ if (!campaign) {
             <th class="no-sort">Instagram</th>
             <th class="no-sort">TikTok</th>
             <th class="no-sort">Followers</th>
-            <th class="no-sort">Edit</th>
             <th class="no-sort">Vertical</th>
             <th class="no-sort">Gender</th>
             <th class="no-sort">Client</th>
@@ -335,6 +333,7 @@ if (!campaign) {
           <tbody id="cl-tbody"></tbody>
         </table>
       </div>
+      ${creatorEditToggleHtml("cl-edit-toggle")}
     `;
 
     document.getElementById("cl-add-more").addEventListener("click", renderPicker);
@@ -349,13 +348,12 @@ if (!campaign) {
           <td data-field="ig_handle">${igCell(c)}</td>
           <td data-field="tt_handle">${ttCell(c)}</td>
           <td class="num-cell" data-field="followers">${fmtFollowers(c.followers)}</td>
-          ${creatorEditButtonCell()}
           <td>${cellOr(c.vertical)}</td>
           <td>${cellOr(c.gender)}</td>
           <td>${escHtml(c.client)}</td>
           <td><button class="remove-btn" type="button" data-id="${escHtml(c.id)}">Remove</button></td>
         </tr>
-      `).join("") : `<tr><td colspan="9" class="dim" style="text-align:center;padding:30px">No creators match this search.</td></tr>`;
+      `).join("") : `<tr><td colspan="8" class="dim" style="text-align:center;padding:30px">No creators match this search.</td></tr>`;
 
       document.querySelectorAll(".remove-btn").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -364,11 +362,10 @@ if (!campaign) {
           render();
         });
       });
-
-      wireCreatorEditButtons(document.getElementById("cl-tbody"), known, ["name", "ig_handle", "tt_handle", "followers"], renderRows);
     }
 
     document.getElementById("cl-search").addEventListener("input", renderRows);
+    wireCreatorEditToggle("cl-edit-toggle", "cl-tbody", known, ["name", "ig_handle", "tt_handle", "followers"], renderRows);
     renderRows();
     wireCreatorCardClicks("cl-tbody", id => rows0.find(x => x.id === id));
   }

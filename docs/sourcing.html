@@ -269,7 +269,6 @@ function renderReviewTab() {
         <th class="no-sort">Instagram</th>
         <th class="no-sort">TikTok</th>
         <th class="sort" data-col="followers">Followers <span class="sort-icon"></span></th>
-        <th class="no-sort">Edit</th>
         <th class="sort" data-col="vertical">Vertical <span class="sort-icon"></span></th>
         <th class="sort" data-col="location">Location <span class="sort-icon"></span></th>
         <th class="sort" data-col="age">Age <span class="sort-icon"></span></th>
@@ -281,6 +280,7 @@ function renderReviewTab() {
       bodyId: "src-tbody",
       extraClass: "review-table",
     })}
+    ${creatorEditToggleHtml("src-edit-toggle")}
   `;
 
   const expandInput = document.getElementById("expand-input");
@@ -433,7 +433,6 @@ function renderReviewTab() {
           <td data-field="ig_handle">${igCell(c)}</td>
           <td data-field="tt_handle">${ttCell(c)}</td>
           <td class="num-cell" data-field="followers">${fmtFollowers(c.followers)}</td>
-          ${creatorEditButtonCell()}
           <td>${cellOr(c.vertical)}</td>
           <td>${cellOr(c.location)}</td>
           <td>${cellOr(c.age)}</td>
@@ -448,7 +447,7 @@ function renderReviewTab() {
           </td>
         </tr>
       `;
-    }).join("") : `<tr><td colspan="12" class="dim" style="text-align:center;padding:30px">No creators match these filters.</td></tr>`;
+    }).join("") : `<tr><td colspan="11" class="dim" style="text-align:center;padding:30px">No creators match these filters.</td></tr>`;
 
     document.querySelectorAll(".src-table th.sort .sort-icon").forEach(el => el.textContent = "");
     const activeTh = document.querySelector(`.src-table th[data-col="${sortCol}"] .sort-icon`);
@@ -465,8 +464,6 @@ function renderReviewTab() {
         render();
       });
     });
-
-    wireCreatorEditButtons(document.getElementById("src-tbody"), known, ["name", "ig_handle", "tt_handle", "followers"], render);
   }
 
   document.querySelectorAll(".src-table th.sort").forEach(th => {
@@ -482,6 +479,7 @@ function renderReviewTab() {
   });
 
   updateTally();
+  wireCreatorEditToggle("src-edit-toggle", "src-tbody", known, ["name", "ig_handle", "tt_handle", "followers"], render);
   render();
   wireCreatorCardClicks("src-tbody", id => allCreators.find(x => x.id === id));
 }
@@ -519,7 +517,6 @@ function renderMasterTab() {
         <th class="no-sort">Instagram</th>
         <th class="no-sort">TikTok</th>
         <th class="sort" data-col="followers">Followers <span class="sort-icon"></span></th>
-        <th class="no-sort">Edit</th>
         <th class="sort" data-col="vertical">Vertical <span class="sort-icon"></span></th>
         <th class="sort" data-col="location">Location <span class="sort-icon"></span></th>
         <th class="sort" data-col="age">Age <span class="sort-icon"></span></th>
@@ -531,6 +528,7 @@ function renderMasterTab() {
       bodyId: "master-tbody",
       extraClass: "master-table",
     })}
+    ${creatorEditToggleHtml("master-edit-toggle")}
   `;
 
   const clientSel = document.getElementById("master-filter-client");
@@ -593,7 +591,6 @@ function renderMasterTab() {
         <td data-field="ig_handle">${igCell(c)}</td>
         <td data-field="tt_handle">${ttCell(c)}</td>
         <td class="num-cell" data-field="followers">${fmtFollowers(c.followers)}</td>
-        ${creatorEditButtonCell()}
         <td>${cellOr(c.vertical)}</td>
         <td>${cellOr(c.location)}</td>
         <td>${cellOr(c.age)}</td>
@@ -602,7 +599,7 @@ function renderMasterTab() {
         <td><input type="text" class="campaign-input" data-id="${escHtml(c.id)}" value="${escHtml(campaigns[c.id] || "")}" placeholder="e.g. Fall Launch"></td>
         <td><button class="remove-btn" type="button">Remove</button></td>
       </tr>
-    `).join("") : `<tr><td colspan="12" class="dim" style="text-align:center;padding:30px">No creators match these filters.</td></tr>`;
+    `).join("") : `<tr><td colspan="11" class="dim" style="text-align:center;padding:30px">No creators match these filters.</td></tr>`;
 
     document.querySelectorAll(".src-table th.sort .sort-icon").forEach(el => el.textContent = "");
     const activeTh = document.querySelector(`.src-table th[data-col="${sortCol}"] .sort-icon`);
@@ -624,8 +621,6 @@ function renderMasterTab() {
         refreshCampaignOptions();
       });
     });
-
-    wireCreatorEditButtons(document.getElementById("master-tbody"), known, ["name", "ig_handle", "tt_handle", "followers"], render);
   }
 
   document.querySelectorAll(".src-table th.sort").forEach(th => {
@@ -639,6 +634,8 @@ function renderMasterTab() {
   ["master-search", "master-filter-client", "master-filter-gender", "master-filter-campaign"].forEach(id => {
     document.getElementById(id).addEventListener("input", render);
   });
+
+  wireCreatorEditToggle("master-edit-toggle", "master-tbody", known, ["name", "ig_handle", "tt_handle", "followers"], render);
 
   render();
   wireCreatorCardClicks("master-tbody", id => approvedCreators.find(x => x.id === id));

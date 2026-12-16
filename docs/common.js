@@ -2,34 +2,36 @@ function escHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 }
 
-// ── Shared row-level Edit/Save for creator identity fields (name, IG/TikTok
-// handles, follower counts) — these all live on the SAME shared
-// a8i_known_creators record every page already reads, so saving here is
-// visible on every other page/tab that reads that record too (2026-12-16,
-// Emmett: edits should "reflect everywhere else within the campaign" since
-// it's one shared master record, not a per-tab copy).
+// ── Shared single Edit/Save TOGGLE for a whole table of creator identity
+// fields (name, IG/TikTok handles, follower counts) — these all live on
+// the SAME shared a8i_known_creators record every page already reads, so
+// saving here is visible on every other page/tab that reads that record
+// too. ONE button below the table (not a per-row column, per Emmett
+// 2026-12-16: "shouldn't be a column... a button at the bottom of the
+// page") switches every currently-visible row's editable cells into text
+// inputs at once; clicking it again (now reading "Save") writes every one
+// of those rows back in one go.
 //
-// Takes the CALLING PAGE'S OWN already-loaded `known` object by reference
-// (not a fresh loadKnown() call) and mutates it in place, then calls
-// saveKnown(known) on that same object — every page's row objects (`c` in
-// their own row templates) are themselves entries of that same `known`
-// object (either direct values of it, or aliased into it on load, per
-// sourcing.html's `known[c.id] = c`), so mutating it in place means an
-// immediate re-render (via onSaved) already sees the new values with zero
-// extra plumbing — a plain loadKnown() here would instead hand back a
-// disconnected copy, so the edit would only show up after a hard refresh.
+// Mutates the CALLING PAGE'S OWN already-loaded `known` object by
+// reference (not a fresh loadKnown() call), then calls saveKnown(known) on
+// that same object — every page's row objects are themselves entries of
+// that same `known` object (either direct values of it, or aliased into
+// it on load, per sourcing.html's `known[c.id] = c`), so mutating it in
+// place means the re-render your onSaved callback triggers already shows
+// the new values with zero extra plumbing. A plain loadKnown() here would
+// instead hand back a disconnected copy, so the edit would only show up
+// after a hard refresh.
 //
 // Usage per table: each editable <td> needs data-field="<key>" (matching a
-// key in your `fields` list) and a stable <tr data-id="...">. Call
-// wireCreatorEditButtons(tbodyEl, known, fields, onSaved) once after every
-// render of that tbody — onSaved is normally just your own render()
-// function, so Save re-draws the row with its normal (non-edit) formatting
-// restored (clickable IG/TikTok links, formatted follower counts, etc.)
-// instead of this helper trying to reconstruct that formatting itself.
-function creatorEditButtonCell() {
-  return `<td class="no-sort" style="text-align:right;white-space:nowrap">
-    <button class="btn-icon creator-edit-btn" type="button" title="Edit">&#9998;</button>
-  </td>`;
+// key in your `fields` list) and the row's <tr> needs data-id="...".
+// Render creatorEditToggleHtml(btnId) once, below (not inside) the table,
+// then call wireCreatorEditToggle(btnId, tbodyId, known, fields, onSaved)
+// once per tab render (not inside your filtered render() — this button is
+// static, outside the part that re-renders on search/sort). onSaved is
+// normally just your own render() function, so Save re-draws every row
+// with its normal (non-edit) formatting restored.
+function creatorEditToggleHtml(btnId) {
+  return `<div style="margin-top:12px"><button class="btn btn-outline" type="button" id="${escHtml(btnId)}" data-editing="0">Edit</button></div>`;
 }
 
 const CREATOR_EDIT_FIELD_TYPES = {
@@ -37,13 +39,17 @@ const CREATOR_EDIT_FIELD_TYPES = {
   ig_followers: "number", tt_followers: "number", followers: "number",
 };
 
-function wireCreatorEditButtons(tbody, known, fields, onSaved) {
-  tbody.querySelectorAll(".creator-edit-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const tr = btn.closest("tr");
-      const id = tr && tr.dataset.id;
-      if (!id) return;
-      if (btn.dataset.editing === "1") {
+function wireCreatorEditToggle(btnId, tbodyId, known, fields, onSaved) {
+  const btn = document.getElementById(btnId);
+  if (!btn) return;
+  btn.addEventListener("click", () => {
+    const tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    const rows = tbody.querySelectorAll("tr[data-id]");
+
+    if (btn.dataset.editing === "1") {
+      rows.forEach(tr => {
+        const id = tr.dataset.id;
         if (!known[id]) known[id] = { id };
         fields.forEach(key => {
           const td = tr.querySelector(`[data-field="${key}"]`);
@@ -59,10 +65,16 @@ function wireCreatorEditButtons(tbody, known, fields, onSaved) {
           }
           known[id][key] = v;
         });
-        saveKnown(known);
-        if (onSaved) onSaved();
-        return;
-      }
+      });
+      saveKnown(known);
+      btn.textContent = "Edit";
+      btn.dataset.editing = "0";
+      if (onSaved) onSaved();
+      return;
+    }
+
+    rows.forEach(tr => {
+      const id = tr.dataset.id;
       const record = known[id] || {};
       fields.forEach(key => {
         const td = tr.querySelector(`[data-field="${key}"]`);
@@ -72,10 +84,9 @@ function wireCreatorEditButtons(tbody, known, fields, onSaved) {
         const value = type === "number" ? (raw == null ? "" : raw) : (raw || "").toString().replace(/^@/, "");
         td.innerHTML = `<input type="${type === "number" ? "number" : "text"}" class="creator-edit-input" value="${escHtml(value)}" style="width:100%;min-width:70px;font:inherit;padding:3px 5px;box-sizing:border-box">`;
       });
-      btn.innerHTML = "&#10003;";
-      btn.title = "Save";
-      btn.dataset.editing = "1";
     });
+    btn.textContent = "Save";
+    btn.dataset.editing = "1";
   });
 }
 

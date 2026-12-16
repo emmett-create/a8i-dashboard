@@ -527,7 +527,6 @@ function renderTrackingTab() {
             <th class="no-sort">TikTok</th>
             <th class="no-sort">IG Followers</th>
             <th class="no-sort">TT Followers</th>
-            <th class="no-sort">Edit</th>
             <th class="no-sort">Email</th>
             <th class="no-sort">Outreach</th>
             <th class="no-sort">Gifting</th>
@@ -539,6 +538,7 @@ function renderTrackingTab() {
         <tbody id="track-tbody"></tbody>
       </table>
     </div>
+    ${creatorEditToggleHtml("track-edit-toggle")}
   `;
 
   const clientSel = document.getElementById("track-filter-client");
@@ -617,7 +617,6 @@ function renderTrackingTab() {
           <td data-field="tt_handle">${ttCell(c)}</td>
           <td data-field="ig_followers">${fmtFollowers(c.ig_followers)}</td>
           <td data-field="tt_followers">${fmtFollowers(c.tt_followers)}</td>
-          ${creatorEditButtonCell()}
           <td><input type="email" class="email-input" data-id="${escHtml(c.id)}" value="${escHtml(t.email || "")}" placeholder="creator@email.com" style="width:170px"></td>
           <td>
             <div class="outreach-step-cell">
@@ -631,7 +630,7 @@ function renderTrackingTab() {
           <td class="updated-cell">${fmtUpdated(t.updatedAt)}</td>
         </tr>
       `;
-    }).join("") : `<tr><td colspan="12" class="dim" style="text-align:center;padding:30px">No creators match these filters.</td></tr>`;
+    }).join("") : `<tr><td colspan="11" class="dim" style="text-align:center;padding:30px">No creators match these filters.</td></tr>`;
 
     document.querySelectorAll(".track-copy-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -680,8 +679,6 @@ function renderTrackingTab() {
         chk.closest("tr").querySelector(".updated-cell").innerHTML = fmtUpdated(tracking[id].updatedAt);
       });
     });
-
-    wireCreatorEditButtons(document.getElementById("track-tbody"), known, ["name", "ig_handle", "tt_handle", "ig_followers", "tt_followers"], render);
   }
 
   document.querySelectorAll(".src-table th.sort").forEach(th => {
@@ -695,6 +692,8 @@ function renderTrackingTab() {
   ["track-search", "track-filter-client"].forEach(id => {
     document.getElementById(id).addEventListener("input", render);
   });
+
+  wireCreatorEditToggle("track-edit-toggle", "track-tbody", known, ["name", "ig_handle", "tt_handle", "ig_followers", "tt_followers"], render);
 
   render();
 }
@@ -732,7 +731,6 @@ function renderFormGenTab() {
             <th class="no-sort">Name</th>
             <th class="no-sort">Instagram</th>
             <th class="no-sort">TikTok</th>
-            <th class="no-sort">Edit</th>
             <th class="no-sort">Status</th>
             <th class="no-sort">Form Link</th>
             <th class="no-sort"></th>
@@ -741,6 +739,7 @@ function renderFormGenTab() {
         <tbody id="fg-tbody"></tbody>
       </table>
     </div>
+    ${creatorEditToggleHtml("fg-edit-toggle")}
   `;
 
   function linkFor(token) {
@@ -767,7 +766,6 @@ function renderFormGenTab() {
           <td class="name-cell" data-field="name">${escHtml(c.name)}</td>
           <td data-field="ig_handle">${igCell(c)}</td>
           <td data-field="tt_handle">${ttCell(c)}</td>
-          ${creatorEditButtonCell()}
           <td><span class="status-pip ${statusClass}">${status}</span></td>
           <td>${t ? `<code class="fg-link">${escHtml(linkFor(t.token))}</code>` : `<span class="dim">—</span>`}</td>
           <td style="text-align:right;white-space:nowrap">
@@ -780,7 +778,7 @@ function renderFormGenTab() {
           </td>
         </tr>
       `;
-    }).join("") : `<tr><td colspan="7" class="dim" style="text-align:center;padding:30px">No creators match this search.</td></tr>`;
+    }).join("") : `<tr><td colspan="6" class="dim" style="text-align:center;padding:30px">No creators match this search.</td></tr>`;
 
     document.querySelectorAll(".fg-gen-btn, .fg-regen-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -806,8 +804,6 @@ function renderFormGenTab() {
         });
       });
     });
-
-    wireCreatorEditButtons(document.getElementById("fg-tbody"), known, ["name", "ig_handle", "tt_handle"], render);
   }
 
   document.getElementById("fg-search").addEventListener("input", render);
@@ -824,6 +820,9 @@ function renderFormGenTab() {
     saveTokens(tk);
     render();
   });
+
+  wireCreatorEditToggle("fg-edit-toggle", "fg-tbody", known, ["name", "ig_handle", "tt_handle"], render);
+
   render();
 }
 
