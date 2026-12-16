@@ -1007,11 +1007,11 @@ async function refreshLiveThreads() {
     backendReachable = false;
     gmailConnected = false;
     liveRows = [];
-    renderInboxSidebar(); renderInboxMain();
+    updateInboxHeaderLink(); renderInboxSidebar(); renderInboxMain();
     return;
   }
   gmailConnected = !!status.connected;
-  if (!gmailConnected) { liveRows = []; renderInboxSidebar(); renderInboxMain(); return; }
+  if (!gmailConnected) { liveRows = []; updateInboxHeaderLink(); renderInboxSidebar(); renderInboxMain(); return; }
 
   const data = await fetch(`${OUTREACH_API}/api/outreach/replies`).then(r => r.json()).catch(() => ({ threads: [] }));
   liveRows = (data.threads || []).map(t => {
@@ -1028,6 +1028,7 @@ async function refreshLiveThreads() {
       messages: t.messages.map(m => ({ from: m.is_outgoing ? "agency" : "creator", text: m.body || m.snippet || "", at: m.internal_date })),
     };
   });
+  updateInboxHeaderLink();
   renderInboxSidebar();
   renderInboxMain();
 }
@@ -1192,13 +1193,26 @@ function classificationBadge(cls) {
   return `<span class="badge badge-${tone}">${escHtml(cls)}</span>`;
 }
 
+// The header link's label reflects actual connection state — "Connect
+// Inbox" when there's nothing connected yet, "Send / check inbox" once
+// a8itesting is really connected. Re-run after every refreshLiveThreads()
+// (backendReachable/gmailConnected can change async, after the tab's
+// already rendered), not just on first tab load.
+function inboxConnectionLabel() {
+  return (backendReachable && gmailConnected) ? "Send / check inbox" : "Connect Inbox";
+}
+function updateInboxHeaderLink() {
+  const btn = document.getElementById("inbox-test-mgmt-link");
+  if (btn) btn.textContent = inboxConnectionLabel();
+}
+
 function renderInboxTab() {
   if (!inboxRows) inboxRows = loadInboxMock();
 
   content.innerHTML = `
     <div class="src-label" style="display:flex;align-items:center">
       Inbox
-      <button class="btn-link" type="button" id="inbox-test-mgmt-link" style="margin-left:auto;font-size:11px">Send / check inbox</button>
+      <button class="btn-link" type="button" id="inbox-test-mgmt-link" style="margin-left:auto;font-size:11px">${escHtml(inboxConnectionLabel())}</button>
     </div>
     <div class="inbox-layout">
       <div class="inbox-sidebar" id="inbox-sidebar"></div>
@@ -1248,6 +1262,20 @@ function renderInboxSidebar() {
 
 function renderInboxMain() {
   const wrap = document.getElementById("inbox-main");
+
+  // Distinct from "connected, just no results right now" — this is "there
+  // is no real inbox to show at all yet," so it reads differently than an
+  // empty category/search result would.
+  if (backendReachable && !gmailConnected) {
+    wrap.innerHTML = `
+      <div class="inbox-main-toolbar"><span class="dim">No inbox connected</span></div>
+      <div class="inbox-rows">
+        <p class="dim inbox-empty">No inbox connected yet — click "Connect Inbox" above to connect a8itesting@gmail.com.</p>
+      </div>
+    `;
+    return;
+  }
+
   if (inboxActiveCat === "sent") { renderSentList(wrap); return; }
 
   const rows = allInboxRows()
