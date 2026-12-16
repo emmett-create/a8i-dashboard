@@ -989,18 +989,29 @@ function seedTestCreatorIntoOutreachOnce() {
 }
 seedTestCreatorIntoOutreachOnce();
 
-// Pulls the real backend's threads into the same shape as a mock row and
-// merges them into the unified list — the real thread rides alongside the
-// illustrative ones instead of living in its own separate explainer block.
+// Pulls a8itesting@gmail.com's real inbox+sent threads into the same shape
+// as a mock row. backendReachable/gmailConnected track WHY liveRows might
+// be empty, so allInboxRows() below can tell "real inbox, just empty" apart
+// from "can't show real data at all" and only fall back to the illustrative
+// mock in the latter case — this page is meant to show the real inbox now,
+// not a curated single test thread merged into sample data.
+let backendReachable = false;
+let gmailConnected = false;
+
 async function refreshLiveThreads() {
   let status;
   try {
     status = await fetch(`${OUTREACH_API}/api/outreach/status`).then(r => r.json());
-  } catch { liveRows = []; renderInboxSidebar(); renderInboxMain(); return; }
-  if (!status.connected) { liveRows = []; renderInboxSidebar(); renderInboxMain(); return; }
-
-  const { creators } = await fetch(`${OUTREACH_API}/api/outreach/test_creators`).then(r => r.json()).catch(() => ({ creators: [] }));
-  const nameByEmail = Object.fromEntries((creators || []).map(c => [c.email, c.name]));
+    backendReachable = true;
+  } catch {
+    backendReachable = false;
+    gmailConnected = false;
+    liveRows = [];
+    renderInboxSidebar(); renderInboxMain();
+    return;
+  }
+  gmailConnected = !!status.connected;
+  if (!gmailConnected) { liveRows = []; renderInboxSidebar(); renderInboxMain(); return; }
 
   const data = await fetch(`${OUTREACH_API}/api/outreach/replies`).then(r => r.json()).catch(() => ({ threads: [] }));
   liveRows = (data.threads || []).map(t => {
@@ -1008,7 +1019,7 @@ async function refreshLiveThreads() {
     const lastIncoming = incoming[incoming.length - 1];
     return {
       id: "live-" + t.thread_id,
-      name: nameByEmail[t.counterpart] || t.counterpart || "Unknown",
+      name: t.counterpart || "Unknown",
       handle: t.counterpart || "",
       classification: lastIncoming ? (lastIncoming.classification || "Needs Human Review") : null,
       read: !incoming.some(m => m.is_unread),
@@ -1041,7 +1052,7 @@ async function openTestInboxModal() {
   overlay.innerHTML = `
     <div class="modal-card" style="max-width:560px">
       <h3>Connect an inbox</h3>
-      <p class="dim" style="font-size:12.5px">Choose the platform this email is on, then connect it. Send a test outreach, then reply from that inbox — it'll show up classified in the inbox list above, tagged "Live".</p>
+      <p class="dim" style="font-size:12.5px">Choose the platform this email is on, then connect it. Everything in the main Inbox list above is a8itesting@gmail.com's real inbox — send a real email from it below, then reply from wherever you sent it to, and check for replies to see it classified here.</p>
       <div id="test-inbox-modal-body"></div>
       <div class="modal-actions" style="margin-top:14px">
         <button class="btn btn-outline" type="button" id="test-inbox-close">Close</button>
@@ -1105,62 +1116,46 @@ async function openTestInboxModal() {
       `;
       return;
     }
-    renderCreators();
+    renderComposeAndCheck();
   }
 
-  async function renderCreators() {
-    const { creators } = await fetch(`${OUTREACH_API}/api/outreach/test_creators`).then(r => r.json());
+  // Replaces the old "add a test creator, then click a mail icon next to
+  // their row" indirection — this just sends a real email from
+  // a8itesting@gmail.com to whatever address you type, right here.
+  async function renderComposeAndCheck() {
     body.innerHTML = `
-      <table class="src-table" style="margin-bottom:12px">
-        <tbody>
-          ${creators.length ? creators.map(c => `
-            <tr>
-              <td class="name-cell">${escHtml(c.name)}</td>
-              <td class="dim">${escHtml(c.email)}</td>
-              <td style="text-align:right;white-space:nowrap">
-                <button class="btn-icon test-send-one" type="button" data-email="${escHtml(c.email)}" title="Send test outreach to this inbox">&#9993;</button>
-                <button class="btn-icon test-remove-one" type="button" data-email="${escHtml(c.email)}" title="Remove this test inbox">&#128465;</button>
-              </td>
-            </tr>
-          `).join("") : `<tr><td class="dim" style="padding:10px 0">No test inboxes yet — add a real email below, send it a test outreach, then reply from that inbox.</td></tr>`}
-        </tbody>
-      </table>
-      <form id="test-add-form" style="display:flex;gap:8px;flex-wrap:wrap" autocomplete="off">
-        <input type="text" id="test-add-name" placeholder="Name (optional)" style="width:150px">
-        <input type="email" id="test-add-email" placeholder="realinbox@gmail.com" required style="width:200px">
-        <button class="btn btn-outline" type="submit">Add</button>
+      <form id="compose-form" style="display:flex;flex-direction:column;gap:8px" autocomplete="off">
+        <input type="email" id="compose-to" placeholder="Send to: realinbox@gmail.com" required>
+        <input type="text" id="compose-subject" placeholder="Subject (optional)">
+        <textarea id="compose-body" placeholder="Message" rows="4" required style="font:inherit;padding:8px;border:1px solid var(--border,#ccc);border-radius:6px"></textarea>
+        <button class="btn btn-solid" type="submit" style="align-self:flex-start">Send from a8itesting@gmail.com</button>
       </form>
-      <button class="btn btn-outline" type="button" id="test-refresh-btn" style="margin-top:10px">Check for replies now</button>
+      <button class="btn btn-outline" type="button" id="test-refresh-btn" style="margin-top:12px">Check for replies now</button>
       ${backLink()}
     `;
-    document.getElementById("test-add-form").addEventListener("submit", async (e) => {
+    document.getElementById("compose-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const name = document.getElementById("test-add-name").value.trim();
-      const email_ = document.getElementById("test-add-email").value.trim();
-      if (!email_) return;
-      const r = await fetch(`${OUTREACH_API}/api/outreach/test_creators`, {
+      const to = document.getElementById("compose-to").value.trim();
+      const subject = document.getElementById("compose-subject").value.trim();
+      const bodyText = document.getElementById("compose-body").value.trim();
+      if (!to || !bodyText) return;
+      const submitBtn = e.target.querySelector("button[type=submit]");
+      const original = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Sending…";
+      const r = await fetch(`${OUTREACH_API}/api/outreach/send`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email: email_ }),
+        body: JSON.stringify({ to, subject: subject || undefined, body: bodyText }),
       });
-      if (!r.ok) { alert((await r.json()).detail || "Couldn't add that inbox."); return; }
-      renderCreators();
-    });
-    body.querySelectorAll(".test-send-one").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        btn.disabled = true;
-        await fetch(`${OUTREACH_API}/api/outreach/send`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ to: btn.dataset.email }),
-        });
-        btn.disabled = false;
-        refreshLiveThreads();
-      });
-    });
-    body.querySelectorAll(".test-remove-one").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        await fetch(`${OUTREACH_API}/api/outreach/test_creators/${encodeURIComponent(btn.dataset.email)}`, { method: "DELETE" });
-        renderCreators();
-      });
+      if (!r.ok) {
+        alert((await r.json()).detail || "Couldn't send that email.");
+        submitBtn.disabled = false; submitBtn.textContent = original;
+        return;
+      }
+      document.getElementById("compose-body").value = "";
+      submitBtn.textContent = "Sent ✓";
+      await refreshLiveThreads();
+      setTimeout(() => { if (submitBtn.isConnected) { submitBtn.disabled = false; submitBtn.textContent = original; } }, 1500);
     });
     document.getElementById("test-refresh-btn").addEventListener("click", async (e) => {
       const btn = e.currentTarget;
@@ -1175,14 +1170,18 @@ async function openTestInboxModal() {
     });
   }
   // Skip the platform picker on repeat opens once Gmail's already connected —
-  // go straight to the creators/check-replies view instead of asking the
+  // go straight to the compose/check-replies view instead of asking the
   // user to re-choose a platform every single time. Falls back to the
   // picker if the backend can't be reached at all (renderGmailFlow handles
   // that case with its own message) or if nothing's connected yet.
   renderGmailFlow();
 }
 
-function allInboxRows() { return [...liveRows, ...inboxRows]; }
+// Shows the real a8itesting inbox whenever the backend's reachable — the
+// illustrative mock only shows up as a fallback when the local backend
+// can't be reached at all (e.g. viewing the hosted page with no local
+// server running), so this never looks real when it isn't.
+function allInboxRows() { return backendReachable ? liveRows : inboxRows; }
 function lastMsgAt(row) {
   const m = row.messages[row.messages.length - 1];
   return m ? +new Date(m.at) : 0;
@@ -1199,7 +1198,7 @@ function renderInboxTab() {
   content.innerHTML = `
     <div class="src-label" style="display:flex;align-items:center">
       Inbox
-      <button class="btn-link" type="button" id="inbox-test-mgmt-link" style="margin-left:auto;font-size:11px">Manage test inboxes</button>
+      <button class="btn-link" type="button" id="inbox-test-mgmt-link" style="margin-left:auto;font-size:11px">Send / check inbox</button>
     </div>
     <div class="inbox-layout">
       <div class="inbox-sidebar" id="inbox-sidebar"></div>

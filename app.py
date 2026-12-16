@@ -568,23 +568,26 @@ def remove_test_creator(email_addr: str):
 
 @app.post("/api/outreach/send")
 def outreach_send(payload: Optional[dict] = None):
-    """Sends a real outreach email. With no body (the Inbox tab's own "Send
-    test outreach" button), sends the original static test message to the
-    first saved test creator. With {"to", "body"} in the body, sends that
-    instead — used by Outreach's Initial Outreach / Follow-up #1 batch-send
-    flow to actually deliver mail (via Gmail, same subject so it still shows
-    up in /api/outreach/replies) to creators flagged `testable` in the
-    mockup data, rather than only simulating a send."""
+    """Sends a real email from a8itesting@gmail.com. Requires an explicit
+    "to" — no more defaulting to a saved test creator, since the Inbox tab
+    now shows a8itesting's real inbox directly instead of a curated test
+    thread. "subject" is optional (falls back to TEST_SUBJECT) and "body"
+    is optional (falls back to a generic test message); both can be
+    overridden, which is also what Outreach's Initial Outreach / Follow-up
+    #1 batch-send flow does to deliver real mail to creators flagged
+    `testable` in the mockup data, rather than only simulating a send."""
+    to = (payload or {}).get("to")
+    if not to:
+        raise HTTPException(400, "to is required")
     service = _gmail_service()
-    default_to = (_load_test_creators() or [{}])[0].get("email", TEST_CREATOR_EMAIL)
-    to = (payload or {}).get("to") or default_to
+    subject = (payload or {}).get("subject") or TEST_SUBJECT
     body_text = (payload or {}).get("body") or (
         "Hi! This is a test outreach email from the A8i prototype.\n\n"
         "Reply to this email to test the reply-detection flow.\n\n- A8i test"
     )
     msg = email.mime.text.MIMEText(body_text)
     msg["to"] = to
-    msg["subject"] = TEST_SUBJECT
+    msg["subject"] = subject
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
     sent = service.users().messages().send(userId="me", body={"raw": raw}).execute()
     return {"sent": True, "to": to, "thread_id": sent["threadId"]}
@@ -611,15 +614,17 @@ def _gmail_thread_url(thread_id: str) -> str:
 
 @app.get("/api/outreach/replies")
 def outreach_replies():
-    """Real inbox data for the Outreach page's Inbox tab, replacing the
-    seeded localStorage mock. Grouped into one thread per real test creator
-    (not a flat list) so testing several real inboxes at once stays
-    readable, and each thread links straight through to the real Gmail
-    thread. Each reply gets classified via Claude if ANTHROPIC_API_KEY is
-    set."""
+    """Real inbox data for the Outreach page's Inbox tab, showing exactly
+    what's actually in a8itesting@gmail.com — not filtered down to one
+    curated test subject line anymore (that's the old "merge one real
+    thread into the mockup list" design; this is the whole real inbox+sent
+    now). Grouped into threads, each linking straight through to the real
+    Gmail thread. Each reply gets classified via Claude if ANTHROPIC_API_KEY
+    is set. Capped at the most recent 30 messages across inbox+sent — this
+    is a single test mailbox, not a high-volume production inbox."""
     service = _gmail_service()
     results = service.users().messages().list(
-        userId="me", q=f'subject:"{TEST_SUBJECT}"'
+        userId="me", q="in:inbox OR in:sent", maxResults=30
     ).execute()
     message_refs = results.get("messages", [])
 
