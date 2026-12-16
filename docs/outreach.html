@@ -1011,9 +1011,13 @@ let gmailConnected = false;
 // off so the thread view shows clean back-and-forth bubbles instead of
 // every message re-showing everything before it.
 function extractSubjectFromBody(text) {
-  const m = text.match(/^\*{0,2}\s*Subject:\s*(.+?)\s*\*{0,2}\s*(?:\n+|$)/i);
+  // /s (dotall) matters here — the generated copy sometimes hard-wraps a
+  // long subject line across two lines, and without it "." stops at the
+  // first \n, the match fails outright, and this silently falls back to
+  // the generic test subject instead of the real one.
+  const m = text.match(/^\*{0,2}\s*Subject:\s*(.+?)\s*\*{0,2}\s*(?:\n+|$)/is);
   if (!m) return { subject: "", body: text };
-  return { subject: m[1].trim(), body: text.slice(m[0].length).trim() };
+  return { subject: m[1].trim().replace(/\s+/g, " "), body: text.slice(m[0].length).trim() };
 }
 
 function stripQuotedReply(text) {
