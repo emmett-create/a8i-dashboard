@@ -355,8 +355,8 @@ function renderHeader({ onDark = true, back = null, campaignId = null, currentSt
   return `
     <header class="site-header ${onDark ? "on-dark" : ""}">
       ${back
-        ? `<a class="back-link" href="${back}">&larr; A8I</a>`
-        : `<a class="brand-mark" href="process.html"><img class="logo-mark" src="assets/symbol-horizontal-red.png" alt="Agency Eight"><span class="mark">AGENCY&nbsp;EIGHT &middot; A8I</span></a>`
+        ? `<a class="back-link" href="${back}">&larr; Asterisk</a>`
+        : `<a class="brand-mark" href="process.html"><img class="logo-mark" src="assets/symbol-horizontal-red.png" alt="Agency Eight"><span class="mark">AGENCY&nbsp;EIGHT &middot; Asterisk</span></a>`
       }
       <nav class="header-nav">
         ${a8iStepLinksHtml(campaignId, currentStepHref)}
@@ -403,7 +403,7 @@ function getSessionId() {
 }
 
 function renderFooter() {
-  return `<footer class="site-footer">&copy; 2026 Agency Eight. A8I is built on the same system behind Agency Eight's full-service gifting programs. &middot; <a href="privacy.html">Privacy Policy</a></footer>`;
+  return `<footer class="site-footer">&copy; 2026 Agency Eight. Asterisk is built on the same system behind Agency Eight's full-service gifting programs. &middot; <a href="privacy.html">Privacy Policy</a></footer>`;
 }
 
 // ── Creator Card (mock data — no real creator-profile DB yet) ────────────

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A8I — Campaign</title>
+<title>Asterisk — Campaign</title>
 <link rel="icon" href="assets/icon-red.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -48,7 +48,7 @@ if (!campaign) {
   document.getElementById("campaign-desc").textContent = "This campaign may have been removed — head back to Campaigns.";
   document.getElementById("campaign-body").classList.add("hidden");
 } else {
-  document.title = `A8I — ${campaign.name}`;
+  document.title = `Asterisk — ${campaign.name}`;
   document.getElementById("campaign-title").textContent = campaign.name;
   document.getElementById("campaign-desc").textContent = campaign.description || "";
 
